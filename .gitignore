@@ -1,0 +1,20 @@
+# Visual Studio
+.vs/
+x64/
+Debug/
+Release/
+*/x64/
+*/Debug/
+*/Release/
+*.user
+*.VC.db
+*.VC.opendb
+*.ipch
+*.aps
+
+# Blender backups
+*.blend1
+*.blend2
+
+# Python
+__pycache__/
