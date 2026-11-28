@@ -1,5 +1,5 @@
 Kakariko generat in C:\Facultate\An3sem1\PG\proiect\Zelda_PG\Zelda_PG\models\kakariko
-Triunghiuri: 19564  (fete pe fisier: {'kakariko': 19494, 'kakariko_glow': 26, 'pinwheel_blades': 82})
+Triunghiuri: 21064  (fete pe fisier: {'kakariko': 20874, 'kakariko_glow': 146, 'pinwheel_blades': 82})
 Texturi: 18 materiale (diffuse 512x512 + specular 128x128)
 
 // ---- generat de generate_kakariko.py (coordonate OpenGL) ----
@@ -7,9 +7,19 @@ const glm::vec3 WINDMILL_POSITION(18.00f, 3.00f, -28.00f);
 // directia spre piata: palele morii ar trebui sa fie cu fata spre ea
 const glm::vec3 WINDMILL_FACE_DIR(-0.5408f, 0.0f, 0.8412f);
 // yaw moara = atan2(FACE_DIR.x, FACE_DIR.z) - atan2(BLADES_AXIS.x, BLADES_AXIS.z)  (axa din windmill_info.txt)
-const glm::vec3 LANTERN_POSITIONS[2] = {
+const glm::vec3 LANTERN_POSITIONS[12] = {
     glm::vec3(-1.750f, 2.840f, 9.000f),
     glm::vec3(2.350f, 2.840f, -8.600f),
+    glm::vec3(1.750f, 2.840f, 16.000f),
+    glm::vec3(-1.750f, 2.840f, 23.000f),
+    glm::vec3(1.750f, 2.840f, 30.000f),
+    glm::vec3(-1.750f, 2.840f, 35.000f),
+    glm::vec3(20.000f, 2.840f, 6.950f),
+    glm::vec3(29.000f, 2.840f, 5.050f),
+    glm::vec3(-11.750f, 2.840f, 1.000f),
+    glm::vec3(11.250f, 2.840f, -3.000f),
+    glm::vec3(-8.000f, 5.840f, -23.350f),
+    glm::vec3(6.000f, 5.840f, -23.850f),
 };
 const glm::vec3 PINWHEEL_POSITIONS[8] = {
     glm::vec3(-8.300f, 1.200f, 26.840f),
@@ -23,4 +33,4 @@ const glm::vec3 PINWHEEL_POSITIONS[8] = {
 };
 // pinwheel_blades.obj: axa de rotatie = (0, 0, 1) in GL (palele sunt cu fata spre +Z, spre intrare)
 const glm::vec3 CAMERA_SPAWN(0.0f, 1.7f, 46.0f);
-// 33 AABB-uri pentru coliziuni: vezi kakariko_info.json -> colliders
+// 43 AABB-uri pentru coliziuni: vezi kakariko_info.json -> colliders

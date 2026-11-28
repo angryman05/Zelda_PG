@@ -570,6 +570,18 @@ def build_village():
     # --- felinarele (cele 2 lumini punctiforme calde)
     lantern_post(-3.0, -9.0, 0)        # pe drumul de la intrare, bratul spre drum
     lantern_post(3.6, 8.6, 180)        # langa baza scarilor
+    # felinare de strada (noaptea satul e mai luminat); primele doua raman primele
+    # in lista, ca indicii luminilor din C++ sa nu se schimbe
+    lantern_post(3.0, -16.0, 180)      # drumul de la intrare, alternativ stanga / dreapta
+    lantern_post(-3.0, -23.0, 0)       #   (intre straturile cu morisci, y = -19 si -27)
+    lantern_post(3.0, -30.0, 180)      #   (langa casa_intrare, x >= 4.8)
+    lantern_post(-3.0, -35.0, 0)       #   (inainte de poarta, y = -38)
+    lantern_post(20.0, -8.2, 90)       # drumul spre cimitir (y = -6), bratul peste drum
+    lantern_post(29.0, -3.8, -90)
+    lantern_post(-13.0, -1.0, 0)       # marginea pietei, langa turnul de observatie
+    lantern_post(12.5, 3.0, 180)       # marginea pietei, spre casa_skulltula
+    lantern_post(-8.0, 24.6, -90, z0=TERRACE["h"])   # pe terasa, langa poteca spre casa_terasa
+    lantern_post(6.0, 22.6, 90, z0=TERRACE["h"])     # pe terasa, langa poteca spre moara
 
     # --- tarcul cu gaini (Impa), fan, butoaie, lazi
     fence((-27, -7), (-19, -7)); fence((-19, -7), (-19, -4.5)); fence((-19, -2.5), (-19, -1))

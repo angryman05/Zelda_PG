@@ -16,13 +16,13 @@ uniform vec3 lightDir;          //direction TOWARDS the light
 uniform vec3 lightColor;
 uniform int  dirLightEnabled;
 
-//point lights: 2 lanterns + Navi
-#define NR_POINT_LIGHTS 3   //2 lanterns + Navi, must match main.cpp
+//point lights: 12 lanterns + Navi
+#define NR_POINT_LIGHTS 13  //12 lanterns + Navi, must match main.cpp
 uniform vec3 pointLightPosEye[NR_POINT_LIGHTS];
 uniform vec3 pointLightColor[NR_POINT_LIGHTS];
 uniform int  pointLightEnabled[NR_POINT_LIGHTS];
 
-//attenuation coefficients (Table 1 - distance ~ 20 units)
+//attenuation coefficients (lab 8, Table 1)
 uniform float constant;
 uniform float linear;
 uniform float quadratic;

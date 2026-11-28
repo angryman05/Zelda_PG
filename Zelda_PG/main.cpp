@@ -67,13 +67,14 @@ bool dirLightEnabled = true;
 bool isNight = false;
 glm::vec3 clearColor;
 
-// point lights: 0, 1 = the two lanterns, 2 = Navi (moving).
-// Must match NR_POINT_LIGHTS in shaders/basic.frag
-const int NR_POINT_LIGHTS = 3;
-const int NAVI_LIGHT = 2;
+// point lights: 0 .. NR_LANTERNS-1 = the street lanterns, the last one = Navi (moving).
+// NR_POINT_LIGHTS must match the #define in shaders/basic.frag
+const int NR_LANTERNS = 12;
+const int NR_POINT_LIGHTS = NR_LANTERNS + 1;
+const int NAVI_LIGHT = NR_LANTERNS;
 glm::vec3 pointLightPos[NR_POINT_LIGHTS];      // world space
 glm::vec3 pointLightColor[NR_POINT_LIGHTS];    // recomputed every frame (flicker)
-bool pointLightEnabled[NR_POINT_LIGHTS] = { true, true, true };
+bool pointLightEnabled[NR_POINT_LIGHTS];       // all true, set in initUniforms()
 const glm::vec3 LANTERN_COLOR(1.0f, 0.6f, 0.2f);   // warm flame, before the flicker
 const glm::vec3 NAVI_COLOR(0.35f, 0.65f, 1.0f);    // blue
 
@@ -124,17 +125,31 @@ const glm::vec3 LINK_POSITION(2.6f, 0.0f, 2.5f);
 
 // ---------------- the village (scripts/generate_kakariko.py) ----------------
 // kakariko.obj       - everything static: terrain, terrace, houses, fountain, fences...
-// kakariko_glow.obj  - the glass of the two lanterns, drawn emissive
+// kakariko_glow.obj  - the glass of all the lanterns, drawn emissive
 // pinwheel_blades.obj- the blades of one small pinwheel, pivot in the origin,
 //                      drawn 8 times at PINWHEEL_POSITIONS
 // All positions below are copied from models/kakariko/kakariko_info.txt
 gps::Model3D kakarikoModel;
 gps::Model3D kakarikoGlow;
 gps::Model3D pinwheelBlades;
-const glm::vec3 LANTERN_POSITIONS[2] = {
-	glm::vec3(-1.750f, 2.840f, 9.000f),
-	glm::vec3( 2.350f, 2.840f, -8.600f),
+// position of the glass of every lantern = position of its point light
+const glm::vec3 LANTERN_POSITIONS[NR_LANTERNS] = {
+	glm::vec3(-1.750f, 2.840f, 9.000f),     // entrance road
+	glm::vec3( 2.350f, 2.840f, -8.600f),    // foot of the stairs
+	glm::vec3( 1.750f, 2.840f, 16.000f),    // entrance road, alternating sides
+	glm::vec3(-1.750f, 2.840f, 23.000f),
+	glm::vec3( 1.750f, 2.840f, 30.000f),
+	glm::vec3(-1.750f, 2.840f, 35.000f),
+	glm::vec3(20.000f, 2.840f, 6.950f),     // road to the graveyard
+	glm::vec3(29.000f, 2.840f, 5.050f),
+	glm::vec3(-11.750f, 2.840f, 1.000f),    // edge of the square
+	glm::vec3(11.250f, 2.840f, -3.000f),
+	glm::vec3(-8.000f, 5.840f, -23.350f),   // on the terrace (3 m higher)
+	glm::vec3( 6.000f, 5.840f, -23.850f),
 };
+
+// mountains around the valley (scripts/gen_mountains.py)
+gps::Model3D mountainsModel;
 const int NR_PINWHEELS = 8;
 const glm::vec3 PINWHEEL_POSITIONS[NR_PINWHEELS] = {
 	glm::vec3(-8.300f, 1.200f, 26.840f),
@@ -447,6 +462,7 @@ void initModels() {
 	kakarikoModel.LoadModel("models/kakariko/kakariko.obj", "models/kakariko/");
 	kakarikoGlow.LoadModel("models/kakariko/kakariko_glow.obj", "models/kakariko/");
 	pinwheelBlades.LoadModel("models/kakariko/pinwheel_blades.obj", "models/kakariko/");
+	mountainsModel.LoadModel("models/mountains/mountains.obj", "models/mountains/");
 
 	mySkyBox.Load();
 }
@@ -516,13 +532,16 @@ void initUniforms() {
 
 	// point lights: the two lanterns (fixed position); the colors are set every
 	// frame in updateAnimations() because of the flicker, Navi's position too
-	pointLightPos[0] = LANTERN_POSITIONS[0];
-	pointLightPos[1] = LANTERN_POSITIONS[1];
+	for (int i = 0; i < NR_LANTERNS; i++)
+		pointLightPos[i] = LANTERN_POSITIONS[i];
+	for (int i = 0; i < NR_POINT_LIGHTS; i++)
+		pointLightEnabled[i] = true;
 
-	// attenuation coefficients (lab 8, Table 1, distance 20)
+	// attenuation coefficients (lab 8, Table 1, distance 32): the lanterns stand
+	// ~10 m apart, so each one must light a circle of a few meters around it
 	glUniform1f(glGetUniformLocation(prog, "constant"), 1.0f);
-	glUniform1f(glGetUniformLocation(prog, "linear"), 0.22f);
-	glUniform1f(glGetUniformLocation(prog, "quadratic"), 0.20f);
+	glUniform1f(glGetUniformLocation(prog, "linear"), 0.14f);
+	glUniform1f(glGetUniformLocation(prog, "quadratic"), 0.07f);
 
 	// the shadow map is always read from the same texture unit
 	glUniform1i(glGetUniformLocation(prog, "shadowMap"), SHADOW_TEXTURE_UNIT);
@@ -551,7 +570,7 @@ void updateAnimations() {
 	// lanterns: the intensity is a sum of sines with "unrelated" frequencies and a
 	// different phase per lantern, so the flicker looks irregular and the two
 	// lanterns do not pulse together
-	for (int i = 0; i < 2; i++) {
+	for (int i = 0; i < NR_LANTERNS; i++) {
 		float flicker = 0.85f + 0.10f * sin(13.0f * t + i * 1.7f) + 0.05f * sin(31.0f * t + i * 4.1f);
 		pointLightColor[i] = LANTERN_COLOR * flicker;
 	}
@@ -691,6 +710,12 @@ void renderScene() {
 
 	drawObjects(myCustomShader, false);
 
+	// mountains: only in the final pass, not in the shadow map. They are outside the
+	// area covered by the shadow map anyway, and with the sun this low they would put
+	// the whole village in shadow at dusk
+	setModel(glm::mat4(1.0f));
+	mountainsModel.Draw(myCustomShader);
+
 	// ---------- sky ----------
 	// drawn after the opaque objects: thanks to the depth test (sky at depth 1.0)
 	// its fragments are computed only for the pixels that are still empty.
@@ -710,11 +735,14 @@ void renderScene() {
 	glDisable(GL_CULL_FACE);   // the lantern glass and Navi's wings are thin,
 	                           // they must be seen from both sides
 
-	// lantern glass: both lanterns are in the same file, so they get one color,
-	// the average of the two flickering lights
+	// lantern glass: all the lanterns are in the same file, so they get one color,
+	// the average of the flickering lights
 	glm::mat4 identity(1.0f);
 	glUniformMatrix4fv(glGetUniformLocation(lprog, "model"), 1, GL_FALSE, glm::value_ptr(identity));
-	glm::vec3 glassColor = (pointLightColor[0] + pointLightColor[1]) * 0.5f;
+	glm::vec3 glassColor(0.0f);
+	for (int i = 0; i < NR_LANTERNS; i++)
+		glassColor += pointLightColor[i];
+	glassColor /= (float)NR_LANTERNS;
 	glUniform3fv(glGetUniformLocation(lprog, "cubeColor"), 1, glm::value_ptr(glassColor));
 	kakarikoGlow.Draw(lightShader);
 

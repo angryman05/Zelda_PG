@@ -15,9 +15,6 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <Filter Include="Tools">
-      <UniqueIdentifier>{8d2e3f4a-5b6c-4d7e-8f9a-0b1c2d3e4f5a}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Shaders">
       <UniqueIdentifier>{6b1c2e4a-3f5d-4c8e-9a1b-2d3e4f5a6b7c}</UniqueIdentifier>
     </Filter>
@@ -92,9 +89,6 @@
     </None>
     <None Include="shaders\skybox.frag">
       <Filter>Shaders</Filter>
-    </None>
-    <None Include="tools\gen_ground.py">
-      <Filter>Tools</Filter>
     </None>
     <None Include="shaders\light.frag">
       <Filter>Shaders</Filter>
