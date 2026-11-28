@@ -25,8 +25,11 @@ namespace gps {
         { 19.1f, 33.5f }, { -28.1f, 31.3f },
     };
 
-    // the big tree stands on the terrace (3 m high), west of the path to the windmill
+    // the big tree stands on the terrace (3 m high), west of the path to the windmill:
+    // type 3 (the broad tree_d), 1.9 times bigger than normal (~13 m)
     static const glm::vec3 BIG_TREE_POSITION(-5.0f, 3.0f, -33.0f);
+    static const int BIG_TREE_TYPE = 3;
+    static const float BIG_TREE_SCALE = 1.9f;
 
     // model matrix of one tree: scale, turn around Y, then place
     static glm::mat4 treeMatrix(glm::vec3 position, float yaw, float scale) {
@@ -46,12 +49,13 @@ namespace gps {
         return false;
     }
 
-    void Forest::Generate(unsigned int seed, const std::vector<glm::vec3>& keepClear, float clearRadius) {
-        pineMatrices.clear();
-        oakMatrices.clear();
+    void Forest::Generate(unsigned int seed, int treeTypes,
+                          const std::vector<glm::vec3>& keepClear, float clearRadius) {
+        matrices.assign(treeTypes, std::vector<glm::mat4>());
 
         std::mt19937 rng(seed);
         std::uniform_real_distribution<float> unit(0.0f, 1.0f);
+        std::uniform_int_distribution<int> anyType(0, treeTypes - 1);
         const float TWO_PI = 6.2831853f;
 
         // ---- forest ring: jittered grid
@@ -61,8 +65,8 @@ namespace gps {
                 float x = cx + CELL * (0.15f + 0.7f * unit(rng));
                 float z = cz + CELL * (0.15f + 0.7f * unit(rng));
                 float yaw = TWO_PI * unit(rng);
-                float type = unit(rng);
-                float scale = 0.75f + 0.55f * unit(rng);
+                int type = anyType(rng);
+                float scale = 0.8f + 0.6f * unit(rng);     // 5.6 - 9.8 m tall
 
                 if (glm::length(glm::vec2(x, z) - CLEARING_CENTER) < CLEARING_RADIUS)
                     continue;                                   // inside the clearing
@@ -74,27 +78,25 @@ namespace gps {
                     continue;                                   // Navi's corridor
 
                 // slightly sunk, so the trunk never floats above a small bump
-                glm::mat4 m = treeMatrix(glm::vec3(x, -0.1f, z), yaw, scale);
-                if (type < 0.6f)
-                    pineMatrices.push_back(m);
-                else
-                    oakMatrices.push_back(m);
+                matrices[type].push_back(treeMatrix(glm::vec3(x, -0.1f, z), yaw, scale));
             }
         }
 
-        // ---- trees inside the village: mostly broadleaf, a bit smaller than in the forest
-        int i = 0;
+        // ---- trees inside the village, a bit smaller than in the forest
         for (const glm::vec2& p : VILLAGE_TREES) {
             float yaw = TWO_PI * unit(rng);
-            float scale = 0.8f + 0.2f * unit(rng);
-            glm::mat4 m = treeMatrix(glm::vec3(p.x, 0.0f, p.y), yaw, scale);
-            if (i % 4 == 3)
-                pineMatrices.push_back(m);
-            else
-                oakMatrices.push_back(m);
-            i++;
+            float scale = 0.8f + 0.25f * unit(rng);
+            matrices[anyType(rng)].push_back(treeMatrix(glm::vec3(p.x, 0.0f, p.y), yaw, scale));
         }
 
-        bigTreeMatrix = treeMatrix(BIG_TREE_POSITION, 0.4f, 1.0f);
+        // ---- the big tree
+        matrices[BIG_TREE_TYPE].push_back(treeMatrix(BIG_TREE_POSITION, 0.4f, BIG_TREE_SCALE));
+    }
+
+    int Forest::Count() const {
+        int n = 0;
+        for (const auto& m : matrices)
+            n += (int)m.size();
+        return n;
     }
 }

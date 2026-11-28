@@ -154,12 +154,17 @@ const glm::vec3 LANTERN_POSITIONS[NR_LANTERNS] = {
 // mountains around the valley (scripts/gen_mountains.py)
 gps::Model3D mountainsModel;
 
-// ---------------- forest (scripts/gen_trees.py + Forest.cpp) ----------------
+// ---------------- forest (low-poly trees from Sketchfab + Forest.cpp) ----------------
 // every tree type is drawn with ONE instanced draw call (all the copies at once)
-gps::Model3D pineModel;
-gps::Model3D oakModel;
-gps::Model3D bigTreeModel;
+const int NR_TREE_TYPES = 5;
+const char* TREE_NAMES[NR_TREE_TYPES] = { "tree_a", "tree_b", "tree_c", "tree_d", "tree_e" };
+gps::Model3D treeModels[NR_TREE_TYPES];
 gps::Forest forest;
+// the stylized fantasy tree stands behind the windmill (away from the side the blades
+// face): 10 m behind it and 3 m to the side, so its 13 m wide crown touches neither
+// the windmill nor the blades
+gps::Model3D fantasyTreeModel;
+const glm::vec3 FANTASY_TREE_POSITION(25.9f, 3.0f, -34.8f);
 
 // ---------------- fog ----------------
 bool fogEnabled = true;        // F
@@ -710,19 +715,22 @@ void initModels() {
 	lakeRimModel.LoadModel("models/lake/lake_rim.obj", "models/lake/");
 	cloudModel.LoadModel("models/cloud/cloud.obj", "models/cloud/");
 
-	pineModel.LoadModel("models/trees/pine.obj", "models/trees/");
-	oakModel.LoadModel("models/trees/oak.obj", "models/trees/");
-	bigTreeModel.LoadModel("models/trees/bigtree.obj", "models/trees/");
+	for (int t = 0; t < NR_TREE_TYPES; t++) {
+		std::string dir = std::string("models/") + TREE_NAMES[t] + "/";
+		treeModels[t].LoadModel(dir + TREE_NAMES[t] + ".obj", dir);
+	}
+	fantasyTreeModel.LoadModel("models/fantasy_tree/fantasy_tree.obj", "models/fantasy_tree/");
 	// the tour path is built first, so the forest can leave a corridor for it
 	naviTour.Init(TOUR_POINTS);
-	forest.Generate(42, naviTour.Samples(1.0f), 3.5f);
+	forest.Generate(42, NR_TREE_TYPES, naviTour.Samples(1.0f), 3.5f);
 	// the matrices are sent to the GPU only once: the trees never move
 	// (the wind is only a vertex shader deformation)
-	pineModel.SetupInstancing(forest.pineMatrices);
-	oakModel.SetupInstancing(forest.oakMatrices);
-	bigTreeModel.SetupInstancing(std::vector<glm::mat4>{ forest.bigTreeMatrix });
-	std::cout << "Forest: " << forest.pineMatrices.size() << " pines, "
-		<< forest.oakMatrices.size() << " broadleaf trees + the big tree" << std::endl;
+	for (int t = 0; t < NR_TREE_TYPES; t++)
+		treeModels[t].SetupInstancing(forest.matrices[t]);
+	// one single instance: drawn the same way as the forest, so it sways in the wind too
+	fantasyTreeModel.SetupInstancing(std::vector<glm::mat4>{
+		glm::rotate(glm::translate(glm::mat4(1.0f), FANTASY_TREE_POSITION), 1.2f, glm::vec3(0.0f, 1.0f, 0.0f)) });
+	std::cout << "Forest: " << forest.Count() << " trees of " << NR_TREE_TYPES << " types + the fantasy tree" << std::endl;
 
 	mySkyBox.Load();
 	textRenderer.Init();
@@ -1094,9 +1102,9 @@ void drawObjects(gps::Shader shader, bool depthPass) {
 	// (and cast shadows) from both sides
 	glUniform1i(instLoc, 1);
 	glDisable(GL_CULL_FACE);
-	pineModel.DrawInstanced(shader);
-	oakModel.DrawInstanced(shader);
-	bigTreeModel.DrawInstanced(shader);
+	for (int t = 0; t < NR_TREE_TYPES; t++)
+		treeModels[t].DrawInstanced(shader);
+	fantasyTreeModel.DrawInstanced(shader);
 	glEnable(GL_CULL_FACE);
 	glUniform1i(instLoc, 0);
 }

@@ -22,6 +22,8 @@ PROJECT_MODELS = r"C:\Facultate\An3sem1\PG\proiect\Zelda_PG\Zelda_PG\models"
 #   width  : (in loc de height) latimea maxima pe orizontala, in metri - pentru modelele
 #            plate sau late (apa, nori), la care inaltimea nu e o masura buna
 #   anchor : "ground" = talpile pe y = 0, centrat in XZ;  "center" = centrul modelului in origine
+#   select : optional, ["cuvant din numele mesh-ului", ...] -> se exporta doar acele mesh-uri
+#            (un singur copac dintr-un fisier cu mai multi copaci, fiecare ancorat separat)
 #   split  : optional, {"sufix": ["cuvant din numele mesh-ului", ...]} -> OBJ-uri separate
 #            pentru parti animate; restul mesh-urilor merg in <nume>.obj
 MODELS = [
@@ -46,6 +48,19 @@ MODELS = [
     dict(name="water", src=r"D:\Modele 3D\water_waves\scene.gltf", width=14.0, anchor="center",
          split={"main": ["CopyShape.003"]}),
     dict(name="cloud", src=r"D:\Modele 3D\fluffy_cloud\scene.gltf", width=30.0, anchor="center"),
+    # copacii padurii: fiecare copac e un model separat, cu baza in origine (instancing)
+    dict(name="tree_a", src=r"D:\Modele 3D\low_poly_trees_free\scene.gltf", height=7.0, anchor="ground",
+         select=["Object_4", "Object_5"]),
+    dict(name="tree_b", src=r"D:\Modele 3D\low_poly_trees_free\scene.gltf", height=7.0, anchor="ground",
+         select=["Object_7", "Object_8"]),
+    dict(name="tree_c", src=r"D:\Modele 3D\low_poly_trees_free\scene.gltf", height=7.0, anchor="ground",
+         select=["Object_10", "Object_11"]),
+    dict(name="tree_d", src=r"D:\Modele 3D\tree_low_poly_lowpoly\scene.gltf", height=7.0, anchor="ground",
+         select=["Tree 1_Tree"]),
+    dict(name="tree_e", src=r"D:\Modele 3D\tree_low_poly_lowpoly\scene.gltf", height=7.0, anchor="ground",
+         select=["Tree 2_Tree"]),
+    dict(name="fantasy_tree", src=r"D:\Modele 3D\stylized_low_poly_fantasy_tree\scene.gltf",
+         height=9.0, anchor="ground"),
 ]
 
 # filtru din linia de comanda: dupa "--" vin numele modelelor de exportat
@@ -182,6 +197,14 @@ def process(cfg):
         bpy.ops.import_scene.gltf(filepath=src)
 
     meshes = [o for o in bpy.data.objects if o.type == 'MESH']
+    if "select" in cfg:
+        # doar obiectele cerute (de ex. un singur copac dintr-un fisier cu mai multi);
+        # celelalte se sterg, deci scara si ancorarea se calculeaza doar pe cele ramase
+        keep = [o for o in meshes if any(k in o.name for k in cfg["select"])]
+        for o in meshes:
+            if o not in keep:
+                bpy.data.objects.remove(o, do_unlink=True)
+        meshes = keep
     if not meshes:
         raise RuntimeError("Modelul nu contine niciun mesh")
     roots = [o for o in bpy.data.objects if o.parent is None]
