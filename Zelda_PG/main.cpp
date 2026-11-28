@@ -160,11 +160,14 @@ const int NR_TREE_TYPES = 5;
 const char* TREE_NAMES[NR_TREE_TYPES] = { "tree_a", "tree_b", "tree_c", "tree_d", "tree_e" };
 gps::Model3D treeModels[NR_TREE_TYPES];
 gps::Forest forest;
-// the stylized fantasy tree stands behind the windmill (away from the side the blades
-// face): 10 m behind it and 3 m to the side, so its 13 m wide crown touches neither
-// the windmill nor the blades
+// the stylized fantasy tree stands in the middle of the terrace, just behind the crossing
+// where the path from the stairs splits towards the windmill and towards the other house
+// (4 m back, so its roots end at the edge of the paving). Its crown is 13.6 x 12 m:
+// scaled to 0.9 and turned by 90 degrees, so the wider side points away from the paths
+// and does not reach the two lanterns of the terrace (6 - 8 m to the sides)
 gps::Model3D fantasyTreeModel;
-const glm::vec3 FANTASY_TREE_POSITION(25.9f, 3.0f, -34.8f);
+const glm::vec3 FANTASY_TREE_POSITION(0.0f, 3.0f, -27.0f);
+const float FANTASY_TREE_SCALE = 0.9f;
 
 // ---------------- fog ----------------
 bool fogEnabled = true;        // F
@@ -297,8 +300,8 @@ const std::vector<glm::vec3> TOUR_POINTS = {
 	glm::vec3(  8.0f, 4.5f, -4.0f),    // 10
 	glm::vec3(  3.0f, 5.5f, -12.0f),   // 11 up the stairs to the terrace
 	glm::vec3( 10.0f, 7.0f, -20.0f),   // 12 in front of the windmill
-	glm::vec3(  2.0f, 6.0f, -29.0f),   // 13 under the edge of the big tree
-	glm::vec3( -3.0f, 7.5f, -22.0f),   // 14
+	glm::vec3(  8.0f, 12.0f, -32.0f),  // 13 over the terrace: above the crown of the fantasy tree (11 m)
+	glm::vec3( -8.0f, 12.0f, -30.0f),  // 14 next to the big tree (its crown is 5 m away)
 	glm::vec3( -4.0f, 5.5f, -8.0f),    // 15 back over the terrace wall
 	glm::vec3( -6.0f, 4.0f, 2.0f),     // 16
 	glm::vec3( -2.0f, 2.8f, 6.5f),     // 17
@@ -317,7 +320,8 @@ const Caption TOUR_CAPTIONS[] = {
 	{  6, "Felinare - 12 lumini punctiforme", "Blinn-Phong cu atenuare, intensitate care palpaie" },
 	{  7, "Morisci - animatia componentelor", "palele se rotesc cu viteza data de vant" },
 	{  9, "Umbre - shadow mapping", "harta de adancime 4096 x 4096 vazuta din soare\nbias dupa unghi + PCF 3 x 3 pentru margini netede" },
-	{ 12, "Moara de vant", "palele se rotesc in jurul pivotului lor (translate - rotate - translate)" },
+	{ 11, "Moara de vant", "palele se rotesc in jurul pivotului lor (translate - rotate - translate)" },
+	{ 12, "Copacul fantasy", "in mijlocul platoului, langa rascrucea drumurilor\nse leagana in vant ca toata padurea (instancing, o singura instanta)" },
 	{ 13, "Arborele cel mare", "frunzele decupate cu alpha dau si umbra cu forma frunzelor" },
 	{ 15, "Navi - lumina punctiforma mobila", "traseu Catmull-Rom parcurs cu viteza constanta\nG: camera din perspectiva lui Navi / din lateral" },
 	{ -1, "Link", "model de pe Sketchfab (CC-BY), importat prin Blender" },
@@ -728,8 +732,10 @@ void initModels() {
 	for (int t = 0; t < NR_TREE_TYPES; t++)
 		treeModels[t].SetupInstancing(forest.matrices[t]);
 	// one single instance: drawn the same way as the forest, so it sways in the wind too
-	fantasyTreeModel.SetupInstancing(std::vector<glm::mat4>{
-		glm::rotate(glm::translate(glm::mat4(1.0f), FANTASY_TREE_POSITION), 1.2f, glm::vec3(0.0f, 1.0f, 0.0f)) });
+	glm::mat4 fantasyMatrix = glm::translate(glm::mat4(1.0f), FANTASY_TREE_POSITION);
+	fantasyMatrix = glm::rotate(fantasyMatrix, glm::radians(90.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+	fantasyMatrix = glm::scale(fantasyMatrix, glm::vec3(FANTASY_TREE_SCALE));
+	fantasyTreeModel.SetupInstancing(std::vector<glm::mat4>{ fantasyMatrix });
 	std::cout << "Forest: " << forest.Count() << " trees of " << NR_TREE_TYPES << " types + the fantasy tree" << std::endl;
 
 	mySkyBox.Load();
@@ -913,6 +919,9 @@ void updateTour() {
 		if (!tourSideView) {          // first person: the camera is Navi
 			desiredPos = naviPos;
 			desiredTarget = (glm::length(ahead - naviPos) > 0.5f) ? ahead : naviPos + naviForward;
+			// when she climbs or dives, keep only 30% of the vertical part of the view
+			// direction: otherwise the camera would show only the sky (or the ground)
+			desiredTarget.y = naviPos.y + 0.3f * (desiredTarget.y - naviPos.y);
 			followRate = 10.0f;
 		} else {                      // third person, from the side and a bit behind
 			glm::vec3 side = glm::normalize(glm::cross(naviForward, up));

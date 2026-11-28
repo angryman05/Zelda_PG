@@ -25,9 +25,20 @@ namespace gps {
         { 19.1f, 33.5f }, { -28.1f, 31.3f },
     };
 
-    // the big tree stands on the terrace (3 m high), west of the path to the windmill:
+    // small trees on the terrace (3 m high), picked at free spots: away from the paths,
+    // the windmill, the houses, the lanterns, Sanae and Utsuho, the fantasy tree, the big
+    // tree, the terrace edges and Navi's route in the presentation tour
+    static const glm::vec2 TERRACE_TREES[] = {
+        { -23.9f, -20.9f }, { -32.6f, -29.3f }, { 26.3f, -39.1f }, { 14.9f, -37.4f },
+        { -17.3f, -38.4f }, { -26.3f, -34.2f }, { -5.2f, -39.0f }, { 6.4f, -38.2f },
+        { -27.5f, -28.5f }, { -31.8f, -39.0f }, { -15.3f, -17.9f }, { 32.9f, -38.2f },
+    };
+    static const float TERRACE_HEIGHT = 3.0f;
+
+    // the big tree stands on the terrace (3 m high), west-behind the fantasy tree, 12 m
+    // from it, so the two big crowns do not touch:
     // type 3 (the broad tree_d), 1.9 times bigger than normal (~13 m)
-    static const glm::vec3 BIG_TREE_POSITION(-5.0f, 3.0f, -33.0f);
+    static const glm::vec3 BIG_TREE_POSITION(-9.0f, 3.0f, -35.0f);
     static const int BIG_TREE_TYPE = 3;
     static const float BIG_TREE_SCALE = 1.9f;
 
@@ -87,6 +98,13 @@ namespace gps {
             float yaw = TWO_PI * unit(rng);
             float scale = 0.8f + 0.25f * unit(rng);
             matrices[anyType(rng)].push_back(treeMatrix(glm::vec3(p.x, 0.0f, p.y), yaw, scale));
+        }
+
+        // ---- small trees on the terrace (3.5 - 4.5 m)
+        for (const glm::vec2& p : TERRACE_TREES) {
+            float yaw = TWO_PI * unit(rng);
+            float scale = 0.5f + 0.15f * unit(rng);
+            matrices[anyType(rng)].push_back(treeMatrix(glm::vec3(p.x, TERRACE_HEIGHT, p.y), yaw, scale));
         }
 
         // ---- the big tree

@@ -10,7 +10,7 @@
 //     every tree gets a random type, size and rotation
 //   - a few trees inside the village, at free spots (checked against the houses,
 //     roads and lanterns, see the comment in Forest.cpp)
-//   - the big tree on the terrace (a bigger copy of one of the types)
+//   - small trees on the terrace and the big tree (a bigger copy of one of the types)
 //  The result is one list of model matrices per tree type; main.cpp sends them to the
 //  GPU once and draws every tree type with a single instanced draw call.
 //
