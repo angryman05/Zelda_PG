@@ -16,8 +16,8 @@ uniform vec3 lightDir;          //direction TOWARDS the light
 uniform vec3 lightColor;
 uniform int  dirLightEnabled;
 
-//point lights (ex. 3 + ex. 6: a second point light)
-#define NR_POINT_LIGHTS 2
+//point lights: 2 lanterns + Navi
+#define NR_POINT_LIGHTS 3   //2 lanterns + Navi, must match main.cpp
 uniform vec3 pointLightPosEye[NR_POINT_LIGHTS];
 uniform vec3 pointLightColor[NR_POINT_LIGHTS];
 uniform int  pointLightEnabled[NR_POINT_LIGHTS];
