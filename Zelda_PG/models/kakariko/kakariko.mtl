@@ -1,0 +1,164 @@
+newmtl cobble
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.15 0.15 0.15
+Ns 33
+d 1.0
+illum 2
+map_Ka cobble_diffuse.png
+map_Kd cobble_diffuse.png
+map_Ks cobble_specular.png
+
+newmtl dirt
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.03 0.03 0.03
+Ns 19
+d 1.0
+illum 2
+map_Ka dirt_diffuse.png
+map_Kd dirt_diffuse.png
+map_Ks dirt_specular.png
+
+newmtl flowerbed
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.05 0.05 0.05
+Ns 22
+d 1.0
+illum 2
+map_Ka flowerbed_diffuse.png
+map_Kd flowerbed_diffuse.png
+map_Ks flowerbed_specular.png
+
+newmtl grass
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.04 0.04 0.04
+Ns 20
+d 1.0
+illum 2
+map_Ka grass_diffuse.png
+map_Kd grass_diffuse.png
+map_Ks grass_specular.png
+
+newmtl hay
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.05 0.05 0.05
+Ns 22
+d 1.0
+illum 2
+map_Ka hay_diffuse.png
+map_Kd hay_diffuse.png
+map_Ks hay_specular.png
+
+newmtl metal_dark
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.60 0.60 0.60
+Ns 83
+d 1.0
+illum 2
+map_Ka metal_dark_diffuse.png
+map_Kd metal_dark_diffuse.png
+map_Ks metal_dark_specular.png
+
+newmtl plaster
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.06 0.06 0.06
+Ns 23
+d 1.0
+illum 2
+map_Ka plaster_diffuse.png
+map_Kd plaster_diffuse.png
+map_Ks plaster_specular.png
+
+newmtl rock
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.12 0.12 0.12
+Ns 29
+d 1.0
+illum 2
+map_Ka rock_diffuse.png
+map_Kd rock_diffuse.png
+map_Ks rock_specular.png
+
+newmtl roof_blue
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.30 0.30 0.30
+Ns 50
+d 1.0
+illum 2
+map_Ka roof_blue_diffuse.png
+map_Kd roof_blue_diffuse.png
+map_Ks roof_blue_specular.png
+
+newmtl roof_red
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.25 0.25 0.25
+Ns 44
+d 1.0
+illum 2
+map_Ka roof_red_diffuse.png
+map_Kd roof_red_diffuse.png
+map_Ks roof_red_specular.png
+
+newmtl stone_wall
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.10 0.10 0.10
+Ns 27
+d 1.0
+illum 2
+map_Ka stone_wall_diffuse.png
+map_Kd stone_wall_diffuse.png
+map_Ks stone_wall_specular.png
+
+newmtl water
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.90 0.90 0.90
+Ns 117
+d 1.0
+illum 2
+map_Ka water_diffuse.png
+map_Kd water_diffuse.png
+map_Ks water_specular.png
+
+newmtl window_glass
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.90 0.90 0.90
+Ns 117
+d 1.0
+illum 2
+map_Ka window_glass_diffuse.png
+map_Kd window_glass_diffuse.png
+map_Ks window_glass_specular.png
+
+newmtl wood
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.12 0.12 0.12
+Ns 29
+d 1.0
+illum 2
+map_Ka wood_diffuse.png
+map_Kd wood_diffuse.png
+map_Ks wood_specular.png
+
+newmtl wood_dark
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.12 0.12 0.12
+Ns 29
+d 1.0
+illum 2
+map_Ka wood_dark_diffuse.png
+map_Kd wood_dark_diffuse.png
+map_Ks wood_dark_specular.png

@@ -114,9 +114,10 @@ float computeShadow(vec3 normalEye, vec3 lightDirN)
 	float currentDepth = normalizedCoords.z;
 
 	//shadow acne: a small bias, bigger for surfaces at a steep angle to the light.
-	//The values are smaller than in the lab because our light frustum is much deeper
-	//(tens of meters instead of 6 units), so the same depth step covers more distance.
-	float bias = max(0.003f * (1.0f - dot(normalEye, lightDirN)), 0.0005f);
+	//The values are much smaller than in the lab because our light frustum is much deeper
+	//(165 m instead of 6 units), so the same depth step covers more distance:
+	//0.0002 * 165 m = 3 cm (surfaces facing the light) .. 0.0015 * 165 m = 25 cm (grazing)
+	float bias = max(0.0015f * (1.0f - dot(normalEye, lightDirN)), 0.0002f);
 
 	if (usePCF == 0) {
 		//get closest depth value from light's perspective

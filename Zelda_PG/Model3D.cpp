@@ -162,8 +162,13 @@ namespace gps {
 
 				if (loadedTextures[i].path == path)	{
 
-					//already loaded texture
-					return loadedTextures[i];
+					//already loaded texture: reuse the OpenGL texture, but with the type
+					//asked for now - the same image can be both map_Ka and map_Kd in the
+					//.mtl, and returning the cached type ("ambientTexture") would leave
+					//the mesh without a "diffuseTexture"
+					gps::Texture reused = loadedTextures[i];
+					reused.type = type;
+					return reused;
 				}
 			}
 

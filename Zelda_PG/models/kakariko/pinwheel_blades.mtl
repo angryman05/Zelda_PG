@@ -1,0 +1,32 @@
+newmtl metal_dark
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.60 0.60 0.60
+Ns 83
+d 1.0
+illum 2
+map_Ka metal_dark_diffuse.png
+map_Kd metal_dark_diffuse.png
+map_Ks metal_dark_specular.png
+
+newmtl paint_red
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.35 0.35 0.35
+Ns 55
+d 1.0
+illum 2
+map_Ka paint_red_diffuse.png
+map_Kd paint_red_diffuse.png
+map_Ks paint_red_specular.png
+
+newmtl paint_white
+Ka 1.0 1.0 1.0
+Kd 1.0 1.0 1.0
+Ks 0.35 0.35 0.35
+Ns 55
+d 1.0
+illum 2
+map_Ka paint_white_diffuse.png
+map_Kd paint_white_diffuse.png
+map_Ks paint_white_specular.png
