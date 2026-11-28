@@ -4,6 +4,7 @@ in vec3 fNormal;
 in vec4 fPosEye;
 in vec2 fTexCoords;
 in vec4 fragPosLightSpace;      //lab 9: fragment position in the light's clip space
+in vec3 fPosWorld;
 
 out vec4 fColor;
 
@@ -48,6 +49,25 @@ uniform vec3 materialSpecular;
 uniform sampler2D shadowMap;    //depth texture filled in the first pass
 uniform int shadowsEnabled;     //H key
 uniform int usePCF;             //P key: 3x3 percentage closer filtering
+
+//fog (F key): exponential squared, depends on the distance from the camera
+//the lake: waterMode = 1 -> water color, sharp sun glints, sky reflection at grazing
+//angles; everything outside the circle (clipCenter, clipRadius) is cut away (discard)
+uniform int waterMode;
+uniform vec2 clipCenter;        //x, z of the circle (world space)
+uniform float clipRadius;       //0 = no clipping
+
+//clouds: cloudMode = 1 -> semi-transparent. The cloud model is 3 x 225 parallel slices;
+//its texture is an atlas of 15 x 15 cross-sections of the cloud, every slice shows one
+//of them, and the many blended slices look like a volume. Each slice is almost
+//transparent (cloudAlphaScale multiplies the texture alpha)
+uniform int cloudMode;
+uniform float cloudAlphaScale;
+uniform float cloudOpacity;     //fades a cloud in / out at the edge of the sky
+
+uniform int fogEnabled;
+uniform float fogDensity;
+uniform vec3 fogColor;
 
 //1 = flat shading: the normal is the face normal, computed from the derivatives
 //of the eye-space position (it is constant over a triangle)
@@ -155,10 +175,28 @@ void main()
 	//compute view direction
 	vec3 viewDirN = normalize(cameraPosEye - fPosEye.xyz);
 
+	//the lake is a square mesh: keep only the pixels inside the circle
+	if (clipRadius > 0.0f && distance(fPosWorld.xz, clipCenter) > clipRadius)
+		discard;
+
+	float alpha = 1.0f;
+
 	//base colors: from the lighting maps when available, otherwise from the material
 	if (hasDiffuseMap == 1) {
 		vec4 texColor = texture(diffuseTexture, fTexCoords);
-		if (texColor.a < 0.1f)
+		if (cloudMode == 1) {
+			//far away the small mipmap levels mix the neighbouring cross-sections of the
+			//atlas, the alpha becomes the same everywhere and the slices add up to a box;
+			//so only the first mipmap levels are used (one tile is still ~30 pixels)
+			float lod = textureQueryLod(diffuseTexture, fTexCoords).x;
+			texColor = textureLod(diffuseTexture, fTexCoords, min(lod, 2.0f));
+			alpha = clamp(texColor.a * cloudAlphaScale, 0.0f, 1.0f) * cloudOpacity;
+			if (alpha < 0.002f)
+				discard;
+		}
+		//alpha test: 0.5 keeps the leaves crisp; with a low threshold the mipmapped
+		//(averaged) alpha of distant leaves would turn them into fuzzy blobs
+		else if (texColor.a < 0.5f)
 			discard;
 		baseAmbient = texColor.rgb;
 		baseDiffuse = texColor.rgb;
@@ -172,6 +210,13 @@ void main()
 		baseSpecular = texture(specularTexture, fTexCoords).rgb;
 	else
 		baseSpecular = materialSpecular;
+
+	if (waterMode == 1) {
+		baseAmbient = vec3(0.04f, 0.12f, 0.15f);    //deep blue-green
+		baseDiffuse = vec3(0.04f, 0.12f, 0.15f);
+		baseSpecular = vec3(1.0f);
+		shininess = 128.0f;                         //small, sharp sun glints
+	}
 
 	vec3 color = vec3(0.0f);
 
@@ -198,5 +243,31 @@ void main()
 		color += blinnPhong(lightDirN, pointLightColor[i], att, normalEye, viewDirN, 1.0f);
 	}
 
-	fColor = vec4(min(color, 1.0f), 1.0f);
+	color = min(color, 1.0f);
+
+	//clouds: the normals of the slices say nothing about the shape of the cloud, so the
+	//cloud gets the same light everywhere: the color of the sun / moon plus some sky light
+	//(weaker at night: the moonlight is much weaker than the sun)
+	if (cloudMode == 1) {
+		float skyLight = 0.25f * clamp(length(lightColor), 0.0f, 1.0f);
+		color = baseDiffuse * (0.6f * lightColor + vec3(skyLight));
+	}
+
+	//water reflects more of the sky when seen at a low angle (Fresnel effect, Schlick-like
+	//approximation): 0 when looking straight down, ~1 when looking along the surface
+	if (waterMode == 1) {
+		float fresnel = pow(1.0f - max(dot(normalEye, viewDirN), 0.0f), 3.0f);
+		vec3 skyTint = ((fogEnabled == 1) ? fogColor : lightColor * 0.5f) * 0.7f;
+		color = mix(color, skyTint, 0.45f * fresnel);
+	}
+
+	//fog: fogFactor = e^(-(d * density)^2) is 1 near the camera and goes to 0 far away;
+	//the final color moves from the lit color towards the fog color
+	if (fogEnabled == 1) {
+		float dist = length(fPosEye.xyz);
+		float fogFactor = clamp(exp(-pow(dist * fogDensity, 2.0f)), 0.0f, 1.0f);
+		color = mix(fogColor, color, fogFactor);
+	}
+
+	fColor = vec4(color, alpha);
 }

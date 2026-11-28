@@ -7,6 +7,9 @@ out vec4 fColor;
 uniform vec3 sunDir;      // direction TOWARDS the sun / moon (world space) = lightDir from C++
 uniform vec3 sunColor;    // color of the directional light
 uniform int isNight;
+uniform int fogEnabled;
+uniform vec3 fogColor;    // the same as in basic.frag
+uniform float fogDensity;
 
 // pseudo-random number in [0,1) for a 3D cell - used for the stars
 float hash(vec3 p)
@@ -56,6 +59,16 @@ void main()
 		float n = hash(cell);
 		if (n > 0.997f)
 			color += vec3(0.6f) * ((n - 0.997f) / 0.003f) * smoothstep(0.0f, 0.3f, h);
+	}
+
+	// with fog, the sky near the horizon fades to the fog color, so the far
+	// (completely fogged) mountains blend into the sky instead of ending in a hard line
+	if (fogEnabled == 1) {
+		float haze = 1.0f - smoothstep(-0.02f, 0.25f, h);
+		// thick fog (5 / 6 keys) hides the whole sky, not only the horizon:
+		// at the default density (0.0055) this term is 0, at 0.035 and above it is 1
+		float thick = clamp((fogDensity - 0.0055f) / 0.03f, 0.0f, 1.0f);
+		color = mix(color, fogColor, max(0.9f * haze, thick));
 	}
 
 	fColor = vec4(min(color, 1.0f), 1.0f);

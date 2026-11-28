@@ -31,11 +31,15 @@
 #include "Model3D.hpp"
 #include "Camera.hpp"
 #include "SkyBox.hpp"
+#include "Forest.hpp"
+#include "CameraTour.hpp"
+#include "TextRenderer.hpp"
 
 #include <iostream>
 #include <fstream>
 #include <vector>
 #include <string>
+#include <algorithm>
 
 int glWindowWidth = 1280;
 int glWindowHeight = 720;
@@ -106,7 +110,6 @@ bool firstMouse = true;
 bool mouseCaptured = true;                                   // M toggles it
 
 bool pressedKeys[1024];
-float angleY = 0.0f;           // rotation of Link (Q / E)
 
 // timing
 double lastFrameTime = 0.0;
@@ -150,6 +153,23 @@ const glm::vec3 LANTERN_POSITIONS[NR_LANTERNS] = {
 
 // mountains around the valley (scripts/gen_mountains.py)
 gps::Model3D mountainsModel;
+
+// ---------------- forest (scripts/gen_trees.py + Forest.cpp) ----------------
+// every tree type is drawn with ONE instanced draw call (all the copies at once)
+gps::Model3D pineModel;
+gps::Model3D oakModel;
+gps::Model3D bigTreeModel;
+gps::Forest forest;
+
+// ---------------- fog ----------------
+bool fogEnabled = true;        // F
+glm::vec3 fogColor;            // set in setTimeOfDay(), matches the sky near the horizon
+// e^(-(d * density)^2): with the default ~93% visibility at 50 m, ~60% at the
+// mountains (~130 m); 5 / 6 change it between FOG_MIN and FOG_MAX
+const float FOG_DEFAULT = 0.0055f;
+const float FOG_MIN = 0.001f;
+const float FOG_MAX = 0.04f;           // at 40 m almost nothing is visible any more
+float fogDensity = FOG_DEFAULT;
 const int NR_PINWHEELS = 8;
 const glm::vec3 PINWHEEL_POSITIONS[NR_PINWHEELS] = {
 	glm::vec3(-8.300f, 1.200f, 26.840f),
@@ -176,6 +196,60 @@ const glm::vec3 WINDMILL_FACE_DIR(-0.5408f, 0.0f, 0.8412f);
 float bladesAngle = 0.0f;      // radians
 float windSpeed = 1.0f;        // + / - ; 0 = no wind, blades stopped
 
+// ---------------- objects that can be selected and transformed ----------------
+// O selects the next object; arrows / PageUp / PageDown move it, Q / E turn it,
+// Z / X scale it, Backspace puts it back. Its model matrix is
+//   T(position) * Ry(rotationY) * S(scale)
+// (read from right to left: scale, then turn, then move to its place)
+struct SceneObject {
+	std::string name;              // shown on the screen
+	gps::Model3D* model;           // for the bounding box of the selection
+	glm::vec3 position;
+	float rotationY;               // degrees, around the Y axis
+	float scale;                   // uniform
+	glm::vec3 startPosition;       // for Backspace (reset)
+	float startRotationY;
+	float startScale;
+};
+std::vector<SceneObject> sceneObjects;   // filled in initModels()
+const int LINK_OBJECT = 0;
+const int WINDMILL_OBJECT = 1;
+const int SANAE_OBJECT = 2;
+const int UTSUHO_OBJECT = 3;
+const int MAKAR_OBJECT = 4;
+int selectedObject = -1;                 // -1 = nothing selected
+GLuint boundsVAO = 0, boundsVBO = 0;     // the 12 edges of the unit cube (GL_LINES)
+
+// ---------------- characters from Sketchfab (scripts/export_model.py) ----------------
+gps::Model3D sanaeModel;
+gps::Model3D utsuhoModel;
+gps::Model3D makarModel;
+// Sanae and Utsuho stand on the terrace in front of the windmill, facing each other:
+// on a line perpendicular to the direction the windmill faces, 2.4 m apart
+const glm::vec3 DUO_CENTER(13.7f, 3.0f, -21.3f);
+const glm::vec3 DUO_AXIS(0.8412f, 0.0f, 0.5408f);   // perpendicular to WINDMILL_FACE_DIR
+
+// ---------------- the lake (scripts/gen_lake.py + the "water waves" model) ----------------
+// an empty grass area east of the village; the water mesh (14 x 14 m) is cut to a circle
+// of LAKE_RADIUS in the fragment shader, the stones of lake_rim.obj cover the edge
+const glm::vec3 LAKE_CENTER(28.0f, 0.0f, 18.0f);
+const float LAKE_RADIUS = 6.0f;                     // the same as in scripts/gen_lake.py
+gps::Model3D waterModel;
+gps::Model3D lakeRimModel;
+
+// ---------------- clouds ----------------
+// a few clouds high above the valley, drifting with the wind. Drawn semi-transparent
+// (blending) after the sky, sorted from far to near
+gps::Model3D cloudModel;
+struct Cloud {
+	glm::vec3 position;        // start position (x drifts with time)
+	float scale;
+	float yaw;
+};
+std::vector<Cloud> clouds;
+float cloudDrift = 0.0f;       // meters travelled by the clouds along +X
+const float CLOUD_RANGE = 160.0f;   // the clouds wrap around between -RANGE and +RANGE
+
 // ---------------- Navi (moving point light) ----------------
 gps::Model3D naviBody;
 gps::Model3D naviWingLeft;
@@ -195,6 +269,79 @@ gps::Shader myCustomShader;        // basic.vert/.frag  - lighting + shadows
 gps::Shader lightShader;           // light.vert/.frag  - light sources, emissive
 gps::Shader depthMapShader;        // depthMap.vert/.frag - shadow map pass
 gps::Shader skyboxShader;          // skybox.vert/.frag   - procedural sky
+gps::Shader textShader;            // text.vert/.frag     - 2D text and panels
+
+// ---------------- presentation tour (T) ----------------
+// Navi flies along a Catmull-Rom spline (CameraTour): through the forest, in through
+// the gate, along the lanterns, over the square, past the windmill and the big tree,
+// and stops next to Link. The camera follows her: from her point of view, or from
+// the side (G). At the end the camera moves out to show Link and Navi flies a full
+// circle around him; then the free camera is back.
+gps::CameraTour naviTour;
+const std::vector<glm::vec3> TOUR_POINTS = {
+	glm::vec3(-62.0f, 4.0f, 30.0f),    //  0 in the forest, west of the village
+	glm::vec3(-50.0f, 3.0f, 45.0f),    //  1
+	glm::vec3(-30.0f, 3.0f, 60.0f),    //  2
+	glm::vec3(-10.0f, 3.0f, 66.0f),    //  3
+	glm::vec3(  0.0f, 3.0f, 58.0f),    //  4 the road to the gate (no trees there)
+	glm::vec3(  0.0f, 3.0f, 46.0f),    //  5
+	glm::vec3(  0.0f, 2.5f, 38.0f),    //  6 under the gate beam (3.9 m)
+	glm::vec3( -0.5f, 2.6f, 28.0f),    //  7 between the lanterns (heads at x = +-1.75)
+	glm::vec3(  0.0f, 3.0f, 16.0f),    //  8
+	glm::vec3(  5.0f, 3.8f, 5.0f),     //  9 the square, around the fountain (3.6 m)
+	glm::vec3(  8.0f, 4.5f, -4.0f),    // 10
+	glm::vec3(  3.0f, 5.5f, -12.0f),   // 11 up the stairs to the terrace
+	glm::vec3( 10.0f, 7.0f, -20.0f),   // 12 in front of the windmill
+	glm::vec3(  2.0f, 6.0f, -29.0f),   // 13 under the edge of the big tree
+	glm::vec3( -3.0f, 7.5f, -22.0f),   // 14
+	glm::vec3( -4.0f, 5.5f, -8.0f),    // 15 back over the terrace wall
+	glm::vec3( -6.0f, 4.0f, 2.0f),     // 16
+	glm::vec3( -2.0f, 2.8f, 6.5f),     // 17
+	glm::vec3(  1.9f, 1.9f, 3.8f),     // 18 next to Link
+};
+// a caption appears when Navi passes its control point (point = -1: at the final circle)
+struct Caption {
+	int point;
+	const char* title;
+	const char* text;
+};
+const Caption TOUR_CAPTIONS[] = {
+	{  0, "Padure procedurala", "~400 copaci, plasati cu seed pe o grila cu jitter\ninstancing: un singur draw call pentru fiecare tip de copac" },
+	{  2, "Frunze cu alpha test si vant", "pixelii transparenti sunt aruncati (discard), si in harta de umbre\ncopacii se leagana in vertex shader (+ / -)" },
+	{  4, "Cer procedural, munti si ceata", "cerul e calculat in shader, muntii sunt generati din script\nceata exponentiala: F, densitatea cu 5 / 6" },
+	{  6, "Felinare - 12 lumini punctiforme", "Blinn-Phong cu atenuare, intensitate care palpaie" },
+	{  7, "Morisci - animatia componentelor", "palele se rotesc cu viteza data de vant" },
+	{  9, "Umbre - shadow mapping", "harta de adancime 4096 x 4096 vazuta din soare\nbias dupa unghi + PCF 3 x 3 pentru margini netede" },
+	{ 12, "Moara de vant", "palele se rotesc in jurul pivotului lor (translate - rotate - translate)" },
+	{ 13, "Arborele cel mare", "frunzele decupate cu alpha dau si umbra cu forma frunzelor" },
+	{ 15, "Navi - lumina punctiforma mobila", "traseu Catmull-Rom parcurs cu viteza constanta\nG: camera din perspectiva lui Navi / din lateral" },
+	{ -1, "Link", "model de pe Sketchfab (CC-BY), importat prin Blender" },
+};
+const int NR_CAPTIONS = sizeof(TOUR_CAPTIONS) / sizeof(TOUR_CAPTIONS[0]);
+const float CAPTION_DURATION = 7.0f;
+
+enum TourPhase { TOUR_OFF, TOUR_FLY, TOUR_EXIT, TOUR_ORBIT };
+TourPhase tourPhase = TOUR_OFF;
+const float TOUR_SPEED = 5.0f;         // Navi's speed on the path, m/s
+const float EXIT_DURATION = 2.5f;      // camera leaves Navi's point of view
+const float ORBIT_DURATION = 8.0f;     // Navi's circle around Link
+float tourTime = 0.0f;                 // seconds since the tour started
+float phaseTime = 0.0f;                // seconds since the current phase started
+float tourDistance = 0.0f;             // meters travelled on the path
+bool tourSideView = false;             // G: third person, from the side
+glm::vec3 tourCamPos, tourCamTarget;   // the camera of the tour (smoothed)
+glm::vec3 naviForward(0.0f, 0.0f, -1.0f);
+glm::vec3 naviTourEnd;
+float orbitStartAngle = 0.0f;
+int captionIndex = -1;
+float captionStart = 0.0f;
+// after the tour Navi flies back to her usual path in 2 s instead of jumping there
+float naviReturnBlend = 1.0f;
+glm::vec3 naviReturnFrom;
+
+// ---------------- on-screen text ----------------
+gps::TextRenderer textRenderer;
+bool helpVisible = false;              // Tab
 
 GLenum glCheckError_(const char *file, int line) {
 	GLenum errorCode;
@@ -244,17 +391,43 @@ void setTimeOfDay() {
 		lightDir = glm::normalize(glm::vec3(-0.7f, 0.45f, -0.55f));
 		lightColor = glm::vec3(1.0f, 0.6f, 0.35f);
 		clearColor = glm::vec3(0.55f, 0.28f, 0.32f);   // hidden by the sky, kept as a fallback
+		fogColor = glm::vec3(0.62f, 0.34f, 0.24f);     // warm dusk haze
 	}
 	else {
 		// the moon: higher in the sky, weak bluish light
 		lightDir = glm::normalize(glm::vec3(0.4f, 0.8f, 0.3f));
 		lightColor = glm::vec3(0.2f, 0.25f, 0.45f);
 		clearColor = glm::vec3(0.01f, 0.01f, 0.03f);
+		fogColor = glm::vec3(0.02f, 0.03f, 0.06f);     // dark blue, like the night horizon
 	}
 	glClearColor(clearColor.r, clearColor.g, clearColor.b, 1.0f);
 
 	myCustomShader.useShaderProgram();
 	glUniform3fv(glGetUniformLocation(myCustomShader.shaderProgram, "lightColor"), 1, glm::value_ptr(lightColor));
+}
+
+void startTour() {
+	tourPhase = TOUR_FLY;
+	tourTime = phaseTime = tourDistance = 0.0f;
+	captionIndex = -1;
+	naviEnabled = true;
+	pointLightEnabled[NAVI_LIGHT] = true;
+	tourCamPos = naviTour.PositionAt(0.0f);
+	tourCamTarget = naviTour.PositionAt(5.0f);
+	std::cout << "Tour started (" << (int)naviTour.Length() << " m)" << std::endl;
+}
+
+// back to the free camera, exactly where the tour camera is, looking the same way
+void stopTour() {
+	tourPhase = TOUR_OFF;
+	myCamera = gps::Camera(tourCamPos, tourCamTarget, glm::vec3(0.0f, 1.0f, 0.0f));
+	glm::vec3 dir = glm::normalize(tourCamTarget - tourCamPos);
+	yaw = glm::degrees(atan2(dir.z, dir.x));      // inverse of Camera::rotate()
+	pitch = glm::degrees(asin(dir.y));
+	firstMouse = true;
+	naviReturnFrom = naviPos;
+	naviReturnBlend = 0.0f;
+	std::cout << "Tour stopped" << std::endl;
 }
 
 void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int mode) {
@@ -296,6 +469,45 @@ void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int
 			usePCF = !usePCF;
 			std::cout << "PCF " << (usePCF ? "ON" : "OFF") << std::endl;
 			break;
+		case GLFW_KEY_F:
+			fogEnabled = !fogEnabled;
+			std::cout << "Fog " << (fogEnabled ? "ON" : "OFF") << std::endl;
+			break;
+		case GLFW_KEY_5:
+			fogDensity = glm::max(fogDensity / 1.25f, FOG_MIN);   // multiplicative steps:
+			std::cout << "Fog density " << fogDensity << std::endl; // the same visual change
+			break;                                                  // at any density
+		case GLFW_KEY_6:
+			fogDensity = glm::min(fogDensity * 1.25f, FOG_MAX);
+			std::cout << "Fog density " << fogDensity << std::endl;
+			break;
+		case GLFW_KEY_T:
+			if (tourPhase == TOUR_OFF)
+				startTour();
+			else
+				stopTour();
+			break;
+		case GLFW_KEY_G:
+			tourSideView = !tourSideView;
+			std::cout << (tourSideView ? "Tour camera: side view" : "Tour camera: Navi's point of view") << std::endl;
+			break;
+		case GLFW_KEY_TAB:
+			helpVisible = !helpVisible;
+			break;
+		case GLFW_KEY_O:            // next object: nothing -> Link -> Moara -> ... -> nothing
+			selectedObject++;
+			if (selectedObject >= (int)sceneObjects.size())
+				selectedObject = -1;
+			std::cout << "Selected: " << (selectedObject >= 0 ? sceneObjects[selectedObject].name : "nothing") << std::endl;
+			break;
+		case GLFW_KEY_BACKSPACE:    // reset the selected object
+			if (selectedObject >= 0) {
+				SceneObject& o = sceneObjects[selectedObject];
+				o.position = o.startPosition;
+				o.rotationY = o.startRotationY;
+				o.scale = o.startScale;
+			}
+			break;
 		case GLFW_KEY_N:
 			naviEnabled = !naviEnabled;
 			pointLightEnabled[NAVI_LIGHT] = naviEnabled;
@@ -331,6 +543,10 @@ void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int
 void mouseCallback(GLFWwindow* window, double xpos, double ypos) {
 	if (!mouseCaptured)
 		return;
+	if (tourPhase != TOUR_OFF) {     // the tour controls the camera
+		firstMouse = true;
+		return;
+	}
 
 	if (firstMouse) {
 		lastX = xpos;
@@ -355,11 +571,34 @@ void mouseCallback(GLFWwindow* window, double xpos, double ypos) {
 
 void processMovement()
 {
-	// rotate Link (degrees / second)
-	if (pressedKeys[GLFW_KEY_Q]) angleY -= 90.0f * deltaTime;
-	if (pressedKeys[GLFW_KEY_E]) angleY += 90.0f * deltaTime;
+	// the tour controls the camera and nothing can be transformed meanwhile
+	if (tourPhase != TOUR_OFF)
+		return;
 
-	// camera
+	// transformations of the selected object (held keys, per second -> deltaTime)
+	if (selectedObject >= 0) {
+		SceneObject& o = sceneObjects[selectedObject];
+		// translation on the ground, relative to the camera: "up" moves the object
+		// in the direction we look at. Forward = the yaw part of Camera::rotate(),
+		// right = forward x up
+		glm::vec3 forward(cos(glm::radians(yaw)), 0.0f, sin(glm::radians(yaw)));
+		glm::vec3 right(-forward.z, 0.0f, forward.x);
+		float move = (pressedKeys[GLFW_KEY_LEFT_SHIFT] ? 9.0f : 3.0f) * deltaTime;
+		if (pressedKeys[GLFW_KEY_UP])        o.position += forward * move;
+		if (pressedKeys[GLFW_KEY_DOWN])      o.position -= forward * move;
+		if (pressedKeys[GLFW_KEY_RIGHT])     o.position += right * move;
+		if (pressedKeys[GLFW_KEY_LEFT])      o.position -= right * move;
+		if (pressedKeys[GLFW_KEY_PAGE_UP])   o.position.y += move;
+		if (pressedKeys[GLFW_KEY_PAGE_DOWN]) o.position.y -= move;
+		// rotation around Y, 90 degrees / second
+		if (pressedKeys[GLFW_KEY_Q]) o.rotationY += 90.0f * deltaTime;
+		if (pressedKeys[GLFW_KEY_E]) o.rotationY -= 90.0f * deltaTime;
+		// scaling: multiplied by 1.5 per second (the same feeling at any size)
+		if (pressedKeys[GLFW_KEY_X]) o.scale *= pow(1.5f, deltaTime);
+		if (pressedKeys[GLFW_KEY_Z]) o.scale /= pow(1.5f, deltaTime);
+		o.scale = glm::clamp(o.scale, 0.2f, 5.0f);
+	}
+
 	float speed = (pressedKeys[GLFW_KEY_LEFT_SHIFT] ? cameraFastSpeed : cameraSpeed) * deltaTime;
 	if (pressedKeys[GLFW_KEY_W]) myCamera.move(gps::MOVE_FORWARD, speed);
 	if (pressedKeys[GLFW_KEY_S]) myCamera.move(gps::MOVE_BACKWARD, speed);
@@ -464,7 +703,88 @@ void initModels() {
 	pinwheelBlades.LoadModel("models/kakariko/pinwheel_blades.obj", "models/kakariko/");
 	mountainsModel.LoadModel("models/mountains/mountains.obj", "models/mountains/");
 
+	sanaeModel.LoadModel("models/sanae/sanae.obj", "models/sanae/");
+	utsuhoModel.LoadModel("models/utsuho/utsuho.obj", "models/utsuho/");
+	makarModel.LoadModel("models/makar/makar.obj", "models/makar/");
+	waterModel.LoadModel("models/water/water_main.obj", "models/water/");
+	lakeRimModel.LoadModel("models/lake/lake_rim.obj", "models/lake/");
+	cloudModel.LoadModel("models/cloud/cloud.obj", "models/cloud/");
+
+	pineModel.LoadModel("models/trees/pine.obj", "models/trees/");
+	oakModel.LoadModel("models/trees/oak.obj", "models/trees/");
+	bigTreeModel.LoadModel("models/trees/bigtree.obj", "models/trees/");
+	// the tour path is built first, so the forest can leave a corridor for it
+	naviTour.Init(TOUR_POINTS);
+	forest.Generate(42, naviTour.Samples(1.0f), 3.5f);
+	// the matrices are sent to the GPU only once: the trees never move
+	// (the wind is only a vertex shader deformation)
+	pineModel.SetupInstancing(forest.pineMatrices);
+	oakModel.SetupInstancing(forest.oakMatrices);
+	bigTreeModel.SetupInstancing(std::vector<glm::mat4>{ forest.bigTreeMatrix });
+	std::cout << "Forest: " << forest.pineMatrices.size() << " pines, "
+		<< forest.oakMatrices.size() << " broadleaf trees + the big tree" << std::endl;
+
 	mySkyBox.Load();
+	textRenderer.Init();
+
+	// the selectable objects and their start transformations.
+	// The windmill is turned so that its blade axis points towards WINDMILL_FACE_DIR:
+	// a rotation around Y adds its angle to the angle atan2(x, z) of any horizontal
+	// direction, so the needed rotation is the difference of the two angles
+	float windmillYaw = glm::degrees(atan2(WINDMILL_FACE_DIR.x, WINDMILL_FACE_DIR.z)
+	                               - atan2(WINDMILL_BLADES_AXIS.x, WINDMILL_BLADES_AXIS.z));
+	sceneObjects.push_back({ "Link", &linkModel, LINK_POSITION, 0.0f, 1.0f, LINK_POSITION, 0.0f, 1.0f });
+	sceneObjects.push_back({ "Moara", &windmillBody, WINDMILL_POSITION, windmillYaw, 1.0f, WINDMILL_POSITION, windmillYaw, 1.0f });
+
+	// Sanae and Utsuho face each other: the models look towards +Z, and a model
+	// turned by atan2(d.x, d.z) around Y looks in the direction d
+	glm::vec3 sanaePos = DUO_CENTER - DUO_AXIS * 1.2f;
+	glm::vec3 utsuhoPos = DUO_CENTER + DUO_AXIS * 1.2f;
+	float sanaeYaw = glm::degrees(atan2(DUO_AXIS.x, DUO_AXIS.z));      // looks along +axis
+	float utsuhoYaw = sanaeYaw - 180.0f;                               // looks along -axis
+	sceneObjects.push_back({ "Sanae", &sanaeModel, sanaePos, sanaeYaw, 1.0f, sanaePos, sanaeYaw, 1.0f });
+	sceneObjects.push_back({ "Utsuho", &utsuhoModel, utsuhoPos, utsuhoYaw, 1.0f, utsuhoPos, utsuhoYaw, 1.0f });
+	// Makar floats on his water-lily leaf in the middle of the lake (bigger than real, to be
+	// seen). The leaf is 0.39 m above the model's origin, so the origin goes under the
+	// water: leaf height = 0.39 * scale, put on the water surface (y = 0.16)
+	const float makarScale = 1.8f;
+	glm::vec3 makarPos = LAKE_CENTER + glm::vec3(0.0f, 0.16f - 0.39f * makarScale, 0.0f);
+	sceneObjects.push_back({ "Makar", &makarModel, makarPos, 200.0f, makarScale, makarPos, 200.0f, makarScale });
+
+	// clouds: random but always the same (fixed seed), 38 - 55 m high and 70 - 140 m
+	// away, so from the village they are seen above the mountains (10 - 30 degrees
+	// above the horizon, inside the field of view)
+	srand(7);
+	for (int i = 0; i < 9; i++) {
+		float a = 6.2831853f * i / 9.0f + (rand() % 100) / 100.0f;
+		float r = 70.0f + (rand() % 70);
+		clouds.push_back({ glm::vec3(r * cos(a), 38.0f + (rand() % 17), r * sin(a)),
+		                   0.6f + (rand() % 70) / 100.0f, (float)(rand() % 360) });
+	}
+
+	// bounding box of the selected object: the 12 edges of the cube [0,1]^3, as lines.
+	// It is scaled to the object's min / max corners when drawn
+	float e[24][3];
+	int n = 0;
+	for (int a = 0; a < 3; a++) {              // edges parallel to axis a
+		int b = (a + 1) % 3, c = (a + 2) % 3;
+		for (int k = 0; k < 4; k++) {          // the 4 combinations of the other two axes
+			float p0[3], p1[3];
+			p0[a] = 0.0f; p1[a] = 1.0f;
+			p0[b] = p1[b] = (float)(k & 1);
+			p0[c] = p1[c] = (float)(k >> 1);
+			for (int i = 0; i < 3; i++) { e[n][i] = p0[i]; e[n + 1][i] = p1[i]; }
+			n += 2;
+		}
+	}
+	glGenVertexArrays(1, &boundsVAO);
+	glGenBuffers(1, &boundsVBO);
+	glBindVertexArray(boundsVAO);
+	glBindBuffer(GL_ARRAY_BUFFER, boundsVBO);
+	glBufferData(GL_ARRAY_BUFFER, sizeof(e), e, GL_STATIC_DRAW);
+	glEnableVertexAttribArray(0);
+	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (GLvoid*)0);
+	glBindVertexArray(0);
 }
 
 void initShaders() {
@@ -472,6 +792,7 @@ void initShaders() {
 	lightShader.loadShader("shaders/light.vert", "shaders/light.frag");
 	depthMapShader.loadShader("shaders/depthMap.vert", "shaders/depthMap.frag");
 	skyboxShader.loadShader("shaders/skybox.vert", "shaders/skybox.frag");
+	textShader.loadShader("shaders/text.vert", "shaders/text.frag");
 }
 
 // lab 9: framebuffer object with a depth texture attached - the first pass
@@ -547,15 +868,96 @@ void initUniforms() {
 	glUniform1i(glGetUniformLocation(prog, "shadowMap"), SHADOW_TEXTURE_UNIT);
 }
 
-// model matrix of the windmill body: the windmill is turned around Y so that the
-// blade axis points towards WINDMILL_FACE_DIR (towards the village square).
-// A rotation around Y adds its angle to the angle atan2(x, z) of any horizontal
-// direction, so the needed rotation is the difference of the two angles.
-glm::mat4 getWindmillMatrix() {
-	float yaw = atan2(WINDMILL_FACE_DIR.x, WINDMILL_FACE_DIR.z)
-	          - atan2(WINDMILL_BLADES_AXIS.x, WINDMILL_BLADES_AXIS.z);
-	glm::mat4 m = glm::translate(glm::mat4(1.0f), WINDMILL_POSITION);
-	return glm::rotate(m, yaw, glm::vec3(0.0f, 1.0f, 0.0f));
+// model matrix of a selectable object: T(position) * Ry(rotationY) * S(scale)
+glm::mat4 getObjectMatrix(const SceneObject& o) {
+	glm::mat4 m = glm::translate(glm::mat4(1.0f), o.position);
+	m = glm::rotate(m, glm::radians(o.rotationY), glm::vec3(0.0f, 1.0f, 0.0f));
+	return glm::scale(m, glm::vec3(o.scale));
+}
+
+// one frame of the presentation tour: moves Navi and the tour camera
+void updateTour() {
+	tourTime += deltaTime;
+	phaseTime += deltaTime;
+	const glm::vec3 up(0.0f, 1.0f, 0.0f);
+	// the end: the camera shows Link from the front, a bit from the side
+	// (his current position: he may have been moved with the transformation keys)
+	const glm::vec3 linkPos = sceneObjects[LINK_OBJECT].position;
+	const glm::vec3 finalCamPos = linkPos + glm::vec3(2.2f, 1.9f, 5.0f);
+	const glm::vec3 finalCamTarget = linkPos + glm::vec3(0.0f, 1.1f, 0.0f);
+	const glm::vec3 orbitCenter = linkPos + glm::vec3(0.0f, 1.9f, 0.0f);
+	const float orbitRadius = 1.3f;
+
+	glm::vec3 desiredPos, desiredTarget;
+	float followRate;                 // how fast the camera catches up (1/s)
+
+	if (tourPhase == TOUR_FLY) {
+		float length = naviTour.Length();
+		tourDistance = glm::min(tourDistance + TOUR_SPEED * deltaTime, length);
+		naviPos = naviTour.PositionAt(tourDistance);
+		// a point 5 m ahead on the path: the direction Navi looks at
+		glm::vec3 ahead = naviTour.PositionAt(tourDistance + 5.0f);
+		glm::vec3 flat(ahead.x - naviPos.x, 0.0f, ahead.z - naviPos.z);
+		if (glm::length(flat) > 0.01f)
+			naviForward = glm::normalize(flat);
+		naviYaw = atan2(naviForward.x, naviForward.z);
+
+		if (!tourSideView) {          // first person: the camera is Navi
+			desiredPos = naviPos;
+			desiredTarget = (glm::length(ahead - naviPos) > 0.5f) ? ahead : naviPos + naviForward;
+			followRate = 10.0f;
+		} else {                      // third person, from the side and a bit behind
+			glm::vec3 side = glm::normalize(glm::cross(naviForward, up));
+			desiredPos = naviPos + side * 2.5f + up * 0.8f - naviForward * 1.2f;
+			desiredTarget = naviPos;
+			followRate = 5.0f;
+		}
+
+		// captions: show the next one when Navi passes its control point
+		while (captionIndex + 1 < NR_CAPTIONS && TOUR_CAPTIONS[captionIndex + 1].point >= 0 &&
+		       naviTour.DistanceAtPoint(TOUR_CAPTIONS[captionIndex + 1].point) <= tourDistance) {
+			captionIndex++;
+			captionStart = tourTime;
+		}
+
+		if (tourDistance >= length) {
+			tourPhase = TOUR_EXIT;
+			phaseTime = 0.0f;
+			naviTourEnd = naviPos;
+		}
+	} else if (tourPhase == TOUR_EXIT) {
+		// Navi hovers next to Link while the camera moves out of her point of view
+		naviPos = naviTourEnd + glm::vec3(0.0f, 0.08f * sin(3.0f * tourTime), 0.0f);
+		desiredPos = finalCamPos;
+		desiredTarget = finalCamTarget;
+		followRate = 1.6f;
+		if (phaseTime >= EXIT_DURATION) {
+			tourPhase = TOUR_ORBIT;
+			phaseTime = 0.0f;
+			orbitStartAngle = atan2(naviTourEnd.z - orbitCenter.z, naviTourEnd.x - orbitCenter.x);
+			captionIndex = NR_CAPTIONS - 1;      // the "Link" caption
+			captionStart = tourTime;
+		}
+	} else {                          // TOUR_ORBIT
+		// u - sin(2 pi u) / (2 pi): starts and ends slowly, a full turn in total
+		float u = glm::min(phaseTime / ORBIT_DURATION, 1.0f);
+		float angle = orbitStartAngle + 6.2831853f * (u - sin(6.2831853f * u) / 6.2831853f);
+		naviPos = orbitCenter + glm::vec3(orbitRadius * cos(angle), 0.25f * sin(12.566f * u), orbitRadius * sin(angle));
+		naviYaw = atan2(-sin(angle), cos(angle));   // tangent of the circle
+		desiredPos = finalCamPos;
+		desiredTarget = finalCamTarget;
+		followRate = 1.6f;
+		if (phaseTime >= ORBIT_DURATION) {
+			stopTour();
+			return;
+		}
+	}
+
+	// exponential smoothing: every frame the camera covers the same fraction of the
+	// remaining distance -> no jumps when G switches the view or the phase changes
+	float k = 1.0f - exp(-followRate * deltaTime);
+	tourCamPos += (desiredPos - tourCamPos) * k;
+	tourCamTarget += (desiredTarget - tourCamTarget) * k;
 }
 
 // all the time-based animations (called once per frame, before rendering)
@@ -566,6 +968,8 @@ void updateAnimations() {
 	bladesAngle += windSpeed * 0.8f * deltaTime;
 	// the pinwheels are small and light, so they spin much faster in the same wind
 	pinwheelAngle += windSpeed * 5.0f * deltaTime;
+	// the clouds drift with the wind too (slowly: they are far away)
+	cloudDrift += windSpeed * 1.2f * deltaTime;
 
 	// lanterns: the intensity is a sum of sines with "unrelated" frequencies and a
 	// different phase per lantern, so the flicker looks irregular and the two
@@ -579,12 +983,22 @@ void updateAnimations() {
 	// square, so the path never looks like a simple circle. The height (3.7 - 4.7 m)
 	// keeps her above the fountain (3.6 m) and Link; the square is free of houses
 	// for |x| < 7 and -5 < z < 7
-	naviPos = glm::vec3(7.0f * sin(0.5f * t),
-	                    4.2f + 0.5f * sin(1.3f * t),
-	                    1.0f + 6.0f * sin(0.8f * t));
+	glm::vec3 pathPos(7.0f * sin(0.5f * t),
+	                  4.2f + 0.5f * sin(1.3f * t),
+	                  1.0f + 6.0f * sin(0.8f * t));
 	// velocity = derivative of the position; Navi turns to face where she goes
 	glm::vec3 vel(3.5f * cos(0.5f * t), 0.0f, 4.8f * cos(0.8f * t));
-	naviYaw = atan2(vel.x, vel.z);
+
+	if (tourPhase != TOUR_OFF) {
+		updateTour();                 // the tour decides where Navi is
+	} else {
+		naviYaw = atan2(vel.x, vel.z);
+		naviPos = pathPos;
+		if (naviReturnBlend < 1.0f) { // just after the tour: fly back smoothly
+			naviReturnBlend = glm::min(naviReturnBlend + deltaTime / 2.0f, 1.0f);
+			naviPos = glm::mix(naviReturnFrom, pathPos, glm::smoothstep(0.0f, 1.0f, naviReturnBlend));
+		}
+	}
 	// wings: fast oscillation, +-35 degrees
 	naviFlap = glm::radians(35.0f) * sin(25.0f * t);
 
@@ -609,6 +1023,11 @@ void drawObjects(gps::Shader shader, bool depthPass) {
 	shader.useShaderProgram();
 	GLint modelLoc = glGetUniformLocation(shader.shaderProgram, "model");
 
+	GLint instLoc = glGetUniformLocation(shader.shaderProgram, "useInstancing");
+	glUniform1i(instLoc, 0);
+	glUniform1f(glGetUniformLocation(shader.shaderProgram, "time"), (float)glfwGetTime());
+	glUniform1f(glGetUniformLocation(shader.shaderProgram, "windStrength"), windSpeed);
+
 	auto sendModel = [&](const glm::mat4& m) {
 		if (depthPass)
 			glUniformMatrix4fv(modelLoc, 1, GL_FALSE, glm::value_ptr(m));
@@ -631,8 +1050,10 @@ void drawObjects(gps::Shader shader, bool depthPass) {
 
 	// windmill: the body + the blades rotated around their own pivot.
 	// Read from right to left: move the pivot to the origin, rotate around the
-	// axis, move the pivot back, then place it like the body of the windmill
-	glm::mat4 windmillModel = getWindmillMatrix();
+	// axis, move the pivot back, then place it like the body of the windmill.
+	// The blades matrix starts from the body matrix (hierarchy of transformations),
+	// so the blades follow the body when the windmill is moved, turned or scaled
+	glm::mat4 windmillModel = getObjectMatrix(sceneObjects[WINDMILL_OBJECT]);
 	sendModel(windmillModel);
 	windmillBody.Draw(shader);
 
@@ -645,11 +1066,39 @@ void drawObjects(gps::Shader shader, bool depthPass) {
 
 	// Link
 	if (linkLoaded) {
-		glm::mat4 m = glm::translate(glm::mat4(1.0f), LINK_POSITION);
-		m = glm::rotate(m, glm::radians(angleY), glm::vec3(0.0f, 1.0f, 0.0f));
-		sendModel(m);
+		sendModel(getObjectMatrix(sceneObjects[LINK_OBJECT]));
 		linkModel.Draw(shader);
 	}
+
+	// Sanae, Utsuho, Makar: the same T * R * S as every selectable object
+	for (int i = SANAE_OBJECT; i < (int)sceneObjects.size(); i++) {
+		glm::mat4 m = getObjectMatrix(sceneObjects[i]);
+		if (i == MAKAR_OBJECT) {
+			// Makar floats: up and down with the waves and a slow swing of his leaf.
+			// Applied before the object matrix in world space (T on the left)
+			float t = (float)glfwGetTime();
+			m = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.03f * sin(1.6f * t), 0.0f)) * m
+			  * glm::rotate(glm::mat4(1.0f), glm::radians(6.0f * sin(0.7f * t)), glm::vec3(0.0f, 1.0f, 0.0f));
+		}
+		sendModel(m);
+		sceneObjects[i].model->Draw(shader);
+	}
+
+	// the stones and the muddy edge around the lake (the water itself is drawn only
+	// in the final pass, see renderScene)
+	sendModel(glm::translate(glm::mat4(1.0f), LAKE_CENTER));
+	lakeRimModel.Draw(shader);
+
+	// trees: one instanced draw call per tree type, the model matrices come from the
+	// instance VBO. Culling is off because the leaf cards are flat and must be seen
+	// (and cast shadows) from both sides
+	glUniform1i(instLoc, 1);
+	glDisable(GL_CULL_FACE);
+	pineModel.DrawInstanced(shader);
+	oakModel.DrawInstanced(shader);
+	bigTreeModel.DrawInstanced(shader);
+	glEnable(GL_CULL_FACE);
+	glUniform1i(instLoc, 0);
 }
 
 void renderScene() {
@@ -677,7 +1126,10 @@ void renderScene() {
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	glPolygonMode(GL_FRONT_AND_BACK, polygonMode);
 
-	view = myCamera.getViewMatrix();
+	if (tourPhase != TOUR_OFF)
+		view = glm::lookAt(tourCamPos, tourCamTarget, glm::vec3(0.0f, 1.0f, 0.0f));
+	else
+		view = myCamera.getViewMatrix();
 
 	myCustomShader.useShaderProgram();
 	GLuint prog = myCustomShader.shaderProgram;
@@ -702,6 +1154,9 @@ void renderScene() {
 	glUniform1i(glGetUniformLocation(prog, "flatShading"), flatShading ? 1 : 0);
 	glUniform1i(glGetUniformLocation(prog, "shadowsEnabled"), shadowsEnabled ? 1 : 0);
 	glUniform1i(glGetUniformLocation(prog, "usePCF"), usePCF ? 1 : 0);
+	glUniform1i(glGetUniformLocation(prog, "fogEnabled"), fogEnabled ? 1 : 0);
+	glUniform1f(glGetUniformLocation(prog, "fogDensity"), fogDensity);
+	glUniform3fv(glGetUniformLocation(prog, "fogColor"), 1, glm::value_ptr(fogColor));
 
 	// bind the shadow map
 	glActiveTexture(GL_TEXTURE0 + SHADOW_TEXTURE_UNIT);
@@ -716,6 +1171,21 @@ void renderScene() {
 	setModel(glm::mat4(1.0f));
 	mountainsModel.Draw(myCustomShader);
 
+	// the lake: the 14 x 14 m wave mesh, flattened (its waves are 1 m high, too much for
+	// a pond), cut to a circle in the fragment shader and animated in the vertex shader.
+	// Not in the shadow map: water does not cast shadows
+	glm::mat4 waterMatrix = glm::translate(glm::mat4(1.0f), LAKE_CENTER + glm::vec3(0.0f, 0.10f, 0.0f));
+	waterMatrix = glm::scale(waterMatrix, glm::vec3(1.0f, 0.12f, 1.0f));
+	setModel(waterMatrix);   // non-uniform scale: the normal matrix (inverse transpose) handles it
+	glUniform1i(glGetUniformLocation(prog, "waterMode"), 1);
+	glUniform2f(glGetUniformLocation(prog, "clipCenter"), LAKE_CENTER.x, LAKE_CENTER.z);
+	glUniform1f(glGetUniformLocation(prog, "clipRadius"), LAKE_RADIUS);
+	glDisable(GL_CULL_FACE);
+	waterModel.Draw(myCustomShader);
+	glEnable(GL_CULL_FACE);
+	glUniform1i(glGetUniformLocation(prog, "waterMode"), 0);
+	glUniform1f(glGetUniformLocation(prog, "clipRadius"), 0.0f);
+
 	// ---------- sky ----------
 	// drawn after the opaque objects: thanks to the depth test (sky at depth 1.0)
 	// its fragments are computed only for the pixels that are still empty.
@@ -725,8 +1195,55 @@ void renderScene() {
 	glUniform3fv(glGetUniformLocation(skyboxShader.shaderProgram, "sunDir"), 1, glm::value_ptr(lightDir));
 	glUniform3fv(glGetUniformLocation(skyboxShader.shaderProgram, "sunColor"), 1, glm::value_ptr(lightColor));
 	glUniform1i(glGetUniformLocation(skyboxShader.shaderProgram, "isNight"), isNight ? 1 : 0);
+	glUniform1i(glGetUniformLocation(skyboxShader.shaderProgram, "fogEnabled"), fogEnabled ? 1 : 0);
+	glUniform3fv(glGetUniformLocation(skyboxShader.shaderProgram, "fogColor"), 1, glm::value_ptr(fogColor));
+	glUniform1f(glGetUniformLocation(skyboxShader.shaderProgram, "fogDensity"), fogDensity);
 	mySkyBox.Draw(skyboxShader, view, projection);
 	glPolygonMode(GL_FRONT_AND_BACK, polygonMode);
+
+	// ---------- clouds (semi-transparent) ----------
+	// after the sky, so they blend over it. Blending: color = a * cloud + (1 - a) * behind.
+	// The depth buffer is only read, not written (glDepthMask(GL_FALSE)): the layers of a
+	// cloud must not hide each other. The clouds are drawn from far to near, so the near
+	// ones blend over the far ones
+	{
+		glm::vec3 camPos = glm::vec3(glm::inverse(view)[3]);
+		std::vector<std::pair<float, glm::mat4>> sorted;
+		std::vector<float> opacity;
+		for (const Cloud& c : clouds) {
+			glm::vec3 p = c.position;
+			// drift along +X and wrap around inside [-RANGE, RANGE]
+			p.x = fmod(p.x + cloudDrift + CLOUD_RANGE, 2.0f * CLOUD_RANGE);
+			if (p.x < 0.0f) p.x += 2.0f * CLOUD_RANGE;
+			p.x -= CLOUD_RANGE;
+			glm::mat4 m = glm::translate(glm::mat4(1.0f), p);
+			m = glm::rotate(m, glm::radians(c.yaw), glm::vec3(0.0f, 1.0f, 0.0f));
+			m = glm::scale(m, glm::vec3(c.scale));
+			sorted.push_back({ glm::length(p - camPos), m });
+		}
+		std::sort(sorted.begin(), sorted.end(),
+			[](const std::pair<float, glm::mat4>& a, const std::pair<float, glm::mat4>& b) { return a.first > b.first; });
+
+		myCustomShader.useShaderProgram();
+		glUniform1i(glGetUniformLocation(prog, "cloudMode"), 1);
+		glUniform1f(glGetUniformLocation(prog, "cloudAlphaScale"), 0.08f);
+		glEnable(GL_BLEND);
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		glDepthMask(GL_FALSE);
+		glDisable(GL_CULL_FACE);           // the inside of the cloud layers is visible too
+		for (auto& s : sorted) {
+			// fade out near the wrap-around edge, so a cloud never pops in or out
+			float x = s.second[3].x;
+			float fade = 1.0f - glm::smoothstep(CLOUD_RANGE - 35.0f, CLOUD_RANGE, std::fabs(x));
+			glUniform1f(glGetUniformLocation(prog, "cloudOpacity"), fade);
+			setModel(s.second);
+			cloudModel.Draw(myCustomShader);
+		}
+		glEnable(GL_CULL_FACE);
+		glDepthMask(GL_TRUE);
+		glDisable(GL_BLEND);
+		glUniform1i(glGetUniformLocation(prog, "cloudMode"), 0);
+	}
 
 	// ---------- light sources, drawn emissive ----------
 	lightShader.useShaderProgram();
@@ -749,7 +1266,9 @@ void renderScene() {
 	// ---------- Navi ----------
 	// drawn emissive (she is a light source, so she is not lit herself) and not in
 	// drawObjects(): a small glowing fairy should not cast a shadow
-	if (naviEnabled) {
+	// in the tour, from Navi's point of view the camera is inside her: do not draw her
+	bool cameraInsideNavi = tourPhase != TOUR_OFF && glm::length(tourCamPos - naviPos) < 1.0f;
+	if (naviEnabled && !cameraInsideNavi) {
 		// local -> world: move the sphere's center to the origin, scale, turn towards
 		// the direction of movement, place on the path
 		glm::mat4 naviModel = glm::translate(glm::mat4(1.0f), naviPos);
@@ -776,7 +1295,90 @@ void renderScene() {
 			wings[w]->Draw(lightShader);
 		}
 	}
+
+	// ---------- bounding box of the selected object (yellow lines) ----------
+	// the unit cube is scaled / moved to the model's min-max corners (object space),
+	// then gets the object's own model matrix -> it turns and scales with the object
+	if (selectedObject >= 0 && tourPhase == TOUR_OFF) {
+		const SceneObject& o = sceneObjects[selectedObject];
+		glm::vec3 mn = o.model->getMinBounds(), mx = o.model->getMaxBounds();
+		glm::mat4 m = getObjectMatrix(o) * glm::translate(glm::mat4(1.0f), mn) * glm::scale(glm::mat4(1.0f), mx - mn);
+		glUniformMatrix4fv(glGetUniformLocation(lprog, "model"), 1, GL_FALSE, glm::value_ptr(m));
+		glm::vec3 yellow(1.0f, 0.9f, 0.1f);
+		glUniform3fv(glGetUniformLocation(lprog, "cubeColor"), 1, glm::value_ptr(yellow));
+		glBindVertexArray(boundsVAO);
+		glDrawArrays(GL_LINES, 0, 24);
+		glBindVertexArray(0);
+	}
 	glEnable(GL_CULL_FACE);
+}
+
+// 2D overlay: captions of the tour, the list of controls (Tab), small hints
+void drawOverlay() {
+	if (retina_width <= 0 || retina_height <= 0)
+		return;
+	float ui = retina_height / 720.0f;    // the text keeps its size relative to the window
+	textRenderer.Begin(textShader, retina_width, retina_height);
+
+	if (tourPhase != TOUR_OFF) {
+		// caption: fades in and out, in the top-left corner
+		if (captionIndex >= 0) {
+			float age = tourTime - captionStart;
+			float alpha = glm::smoothstep(0.0f, 0.6f, age) * (1.0f - glm::smoothstep(CAPTION_DURATION - 0.8f, CAPTION_DURATION, age));
+			if (alpha > 0.0f) {
+				const Caption& c = TOUR_CAPTIONS[captionIndex];
+				float titleScale = 3.0f * ui, textScale = 1.6f * ui;
+				float w = glm::max(textRenderer.TextWidth(c.title, titleScale), textRenderer.TextWidth(c.text, textScale));
+				float h = textRenderer.TextHeight(c.title, titleScale) + textRenderer.TextHeight(c.text, textScale);
+				float x = 24.0f * ui, y = 24.0f * ui, pad = 14.0f * ui;
+				textRenderer.DrawRect(x - pad, y - pad, w + 2 * pad, h + 2 * pad + 10.0f * ui, glm::vec4(0.0f, 0.0f, 0.0f, 0.5f * alpha));
+				textRenderer.DrawText(c.title, x, y, titleScale, glm::vec4(1.0f, 0.85f, 0.45f, alpha));
+				textRenderer.DrawText(c.text, x, y + textRenderer.TextHeight(c.title, titleScale) + 10.0f * ui, textScale, glm::vec4(1.0f, 1.0f, 1.0f, alpha));
+			}
+		}
+		std::string hint = "TUR DE PREZENTARE    T - opreste    G - camera Navi / laterala";
+		float s = 1.5f * ui;
+		textRenderer.DrawText(hint, retina_width - textRenderer.TextWidth(hint, s) - 20.0f * ui,
+			retina_height - 30.0f * ui, s, glm::vec4(1.0f, 1.0f, 1.0f, 0.85f));
+	}
+
+	if (helpVisible) {
+		const std::string help =
+			"W A S D, mouse    miscare / privire  (M elibereaza cursorul)\n"
+			"Space / Ctrl      sus / jos      Shift  viteza mare\n"
+			"1 2 3 / 4         solid, wireframe, puncte / flat-smooth\n"
+			"T                 turul de prezentare (G - camera Navi / laterala)\n"
+			"L                 amurg / noapte\n"
+			"H / P             umbre / PCF (margini netede)\n"
+			"F                 ceata      5 / 6  ceata mai rara / mai deasa\n"
+			"+ / -             viteza vantului (moara, morisci, copaci)\n"
+			"N                 Navi\n"
+			"B                 Blinn-Phong / Phong\n"
+			"O                 selecteaza obiectul urmator (Link, moara, Sanae, Utsuho, Makar)\n"
+			"sageti, PgUp/PgDn muta obiectul selectat (pe sol / pe Y)\n"
+			"Q / E   Z / X     roteste / scaleaza obiectul selectat\n"
+			"Backspace         reseteaza obiectul selectat\n"
+			"Tab               ascunde lista      Esc  iesire";
+		float titleScale = 2.6f * ui, s = 1.6f * ui, pad = 18.0f * ui;
+		float w = textRenderer.TextWidth(help, s), h = textRenderer.TextHeight(help, s) + 40.0f * ui;
+		float x = (retina_width - w) / 2.0f, y = (retina_height - h) / 2.0f;
+		textRenderer.DrawRect(x - pad, y - pad, w + 2 * pad, h + 2 * pad, glm::vec4(0.0f, 0.0f, 0.0f, 0.65f));
+		textRenderer.DrawText("Comenzi", x, y, titleScale, glm::vec4(1.0f, 0.85f, 0.45f, 1.0f));
+		textRenderer.DrawText(help, x, y + 40.0f * ui, s, glm::vec4(1.0f, 1.0f, 1.0f, 1.0f));
+	} else if (tourPhase == TOUR_OFF) {
+		if (selectedObject >= 0) {
+			const SceneObject& o = sceneObjects[selectedObject];
+			char info[160];
+			snprintf(info, sizeof(info), "Obiect: %s   poz (%.1f, %.1f, %.1f)   rot %.0f   scala %.2f",
+				o.name.c_str(), o.position.x, o.position.y, o.position.z, o.rotationY, o.scale);
+			std::string keys = "sageti / PgUp PgDn - muta   Q E - roteste   Z X - scaleaza   Backspace - reset   O - urmatorul";
+			textRenderer.DrawText(info, 20.0f * ui, retina_height - 82.0f * ui, 2.0f * ui, glm::vec4(1.0f, 0.9f, 0.3f, 1.0f));
+			textRenderer.DrawText(keys, 20.0f * ui, retina_height - 56.0f * ui, 1.5f * ui, glm::vec4(1.0f, 1.0f, 1.0f, 0.85f));
+		}
+		textRenderer.DrawText("Tab - comenzi", 20.0f * ui, retina_height - 30.0f * ui, 1.5f * ui, glm::vec4(1.0f, 1.0f, 1.0f, 0.7f));
+	}
+
+	textRenderer.End();
 }
 
 // frame time + FPS counter in the window title (refreshed twice per second)
@@ -788,7 +1390,10 @@ void updateTiming() {
 	fpsFrames++;
 	if (now - fpsTimer >= 0.5) {
 		double fps = fpsFrames / (now - fpsTimer);
-		std::string title = "Zelda_PG - " + std::to_string((int)(fps + 0.5)) + " FPS";
+		char fog[16];
+		snprintf(fog, sizeof(fog), "%.4f", fogDensity);
+		std::string title = "Zelda_PG - " + std::to_string((int)(fps + 0.5)) + " FPS - ceata "
+			+ (fogEnabled ? std::string(fog) : std::string("oprita"));
 		glfwSetWindowTitle(glWindow, title.c_str());
 		fpsFrames = 0;
 		fpsTimer = now;
@@ -796,6 +1401,8 @@ void updateTiming() {
 }
 
 void cleanup() {
+	glDeleteBuffers(1, &boundsVBO);
+	glDeleteVertexArrays(1, &boundsVAO);
 	glDeleteTextures(1, &depthMapTexture);
 	glDeleteFramebuffers(1, &shadowMapFBO);
 
@@ -823,9 +1430,14 @@ int main(int argc, const char * argv[]) {
 		<< "  SPACE / L-CTRL   - up / down\n"
 		<< "  L-SHIFT          - fast movement\n"
 		<< "  1 / 2 / 3 / 4    - solid / wireframe / points / flat-smooth\n"
-		<< "  Q / E            - rotate Link\n"
+		<< "  O                - select the next object (Link, windmill, Sanae, Utsuho, Makar)\n"
+		<< "  arrows, PgUp/PgDn- move the selected object\n"
+		<< "  Q / E, Z / X     - rotate / scale the selected object (Backspace = reset)\n"
 		<< "  + / -            - wind speed (windmill blades)\n"
 		<< "  N                - Navi on / off\n"
+		<< "  F                - fog on / off, 5 / 6 - thinner / thicker\n"
+		<< "  T                - presentation tour (G - Navi's view / side view)\n"
+		<< "  Tab              - list of controls on screen\n"
 		<< "  L                - dusk / night\n"
 		<< "  H                - shadows on / off\n"
 		<< "  P                - PCF (soft shadow edges) on / off\n"
@@ -838,6 +1450,7 @@ int main(int argc, const char * argv[]) {
 		processMovement();
 		updateAnimations();
 		renderScene();
+		drawOverlay();
 
 		glfwPollEvents();
 		glfwSwapBuffers(glWindow);

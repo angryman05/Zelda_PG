@@ -24,6 +24,14 @@ namespace gps {
 
 		void Draw(gps::Shader shaderProgram);
 
+		// instancing: the same model drawn many times with one draw call, each copy
+		// with its own model matrix. The matrices go into a VBO, read by the vertex
+		// shader as attribute 3 (a mat4 = 4 vec4 attributes, locations 3..6) that
+		// advances once per instance (glVertexAttribDivisor = 1), not once per vertex
+		void SetupInstancing(const std::vector<glm::mat4>& modelMatrices);
+		void DrawInstanced(gps::Shader shaderProgram);
+		GLsizei getInstanceCount() { return instanceCount; }
+
 		// Axis-aligned bounding box of the model (in object space)
 		glm::vec3 getMinBounds() { return minBounds; }
 		glm::vec3 getMaxBounds() { return maxBounds; }
@@ -36,6 +44,9 @@ namespace gps {
 		// Bounding box
 		glm::vec3 minBounds = glm::vec3(FLT_MAX);
 		glm::vec3 maxBounds = glm::vec3(-FLT_MAX);
+		// per-instance model matrices (see SetupInstancing)
+		GLuint instanceVBO = 0;
+		GLsizei instanceCount = 0;
 
 		// Does the parsing of the .obj file and fills in the data structure
 		void ReadOBJ(std::string fileName, std::string basePath);

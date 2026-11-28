@@ -5,8 +5,11 @@
 #
 # Rulare: Blender -> Scripting -> New -> lipesti -> modifici MODELS daca e nevoie -> Run Script
 # Exporta toate modelele din lista MODELS, unul dupa altul.
+# Headless, doar cateva modele (dupa nume):
+#   blender.exe --background --python scripts\export_model.py -- makar sanae
 
 import bpy
+import sys
 import os
 import shutil
 import traceback
@@ -16,6 +19,8 @@ PROJECT_MODELS = r"C:\Facultate\An3sem1\PG\proiect\Zelda_PG\Zelda_PG\models"
 
 # Verifica numele folderelor din D:\Modele 3D\ si corecteaza "src" daca difera.
 #   height : inaltimea finala in metri
+#   width  : (in loc de height) latimea maxima pe orizontala, in metri - pentru modelele
+#            plate sau late (apa, nori), la care inaltimea nu e o masura buna
 #   anchor : "ground" = talpile pe y = 0, centrat in XZ;  "center" = centrul modelului in origine
 #   split  : optional, {"sufix": ["cuvant din numele mesh-ului", ...]} -> OBJ-uri separate
 #            pentru parti animate; restul mesh-urilor merg in <nume>.obj
@@ -27,7 +32,26 @@ MODELS = [
     dict(name="navi", src=r"D:\Modele 3D\navi_fairy_of_link__zelda\scene.gltf",
          height=0.30, anchor="center",
          split={"wing_left": ["Cube.001", "Cube.002"], "wing_right": ["Cube_0", "Cube.003"]}),
+    # Makar vine cu o mica diorama de apa (cilindrul, valurile, spuma, o piatra: Object_2/4/5/8) ->
+    # OBJ separat, nefolosit (in scena sta pe lacul nostru); ramane el + frunza de nufar
+    dict(name="makar", src=r"D:\Modele 3D\makar\scene.gltf", height=0.9, anchor="ground",
+         split={"diorama": ["Object_2", "Object_4", "Object_5", "Object_8"]}),
+    dict(name="sanae", src=r"D:\Modele 3D\updated_sanae_kochiya_touhou_project\scene.gltf",
+         height=1.6, anchor="ground"),
+    dict(name="utsuho", src=r"D:\Modele 3D\reiuji_utsuho__touhou_project\scene.gltf",
+         height=1.7, anchor="ground"),
+    # apa: forma statica (animatia din glTF e cu shape keys; valurile se animeaza in shader)
+    # contine 4 planuri suprapuse (14 m, 2 x 7 m si unul foarte mic); folosim doar planul
+    # mare (water_main.obj), celelalte ar "palpai" (z-fighting) peste el
+    dict(name="water", src=r"D:\Modele 3D\water_waves\scene.gltf", width=14.0, anchor="center",
+         split={"main": ["CopyShape.003"]}),
+    dict(name="cloud", src=r"D:\Modele 3D\fluffy_cloud\scene.gltf", width=30.0, anchor="center"),
 ]
+
+# filtru din linia de comanda: dupa "--" vin numele modelelor de exportat
+if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 1:
+    _wanted = set(sys.argv[sys.argv.index("--") + 1:])
+    MODELS = [m for m in MODELS if m["name"] in _wanted]
 
 
 def clear_scene():
@@ -92,6 +116,40 @@ def fix_tex_line(line):
     return " ".join(parts[:i] + [os.path.basename(path)]) + "\n"
 
 
+def add_missing_maps(mtl_path):
+    """Materialele "unlit" din glTF (KHR_materials_unlit) sunt importate in Blender fara
+    Principled BSDF, iar exportul OBJ nu le gaseste textura de culoare -> .mtl fara map_Kd.
+    Pentru fiecare material fara map_Kd, cautam o imagine in nodurile lui si o adaugam."""
+    if not os.path.isfile(mtl_path):
+        return
+    with open(mtl_path, encoding="utf-8") as f:
+        lines = f.readlines()
+    out, name, has_map = [], None, False
+
+    def flush():
+        if name is None or has_map:
+            return
+        mat = bpy.data.materials.get(name)
+        if mat is None or not mat.use_nodes:
+            return
+        imgs = [n.image for n in mat.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image]
+        imgs.sort(key=lambda im: "basecolor" not in im.name.lower())   # baseColor intai
+        if imgs:
+            out.append(f"map_Kd {os.path.basename(bpy.path.abspath(imgs[0].filepath))}\n")
+
+    for line in lines:
+        parts = line.split()
+        if parts and parts[0] == "newmtl":
+            flush()
+            name, has_map = line[len("newmtl"):].strip(), False
+        elif parts and parts[0] == "map_Kd":
+            has_map = True
+        out.append(line)
+    flush()
+    with open(mtl_path, "w", encoding="utf-8") as f:
+        f.writelines(out)
+
+
 def fix_mtl(mtl_path):
     """In .mtl lasam doar numele fisierelor de textura (cai relative fata de folderul modelului)."""
     if not os.path.isfile(mtl_path):
@@ -130,7 +188,10 @@ def process(cfg):
 
     pts = np.vstack([world_points(o) for o in meshes])
     mn, mx = pts.min(axis=0), pts.max(axis=0)
-    scale = cfg["height"] / (mx[2] - mn[2])
+    if "width" in cfg:                      # in Blender, X si Y sunt orizontale
+        scale = cfg["width"] / max(mx[0] - mn[0], mx[1] - mn[1])
+    else:
+        scale = cfg["height"] / (mx[2] - mn[2])
     cx, cy, cz = (mn + mx) / 2
 
     root = bpy.data.objects.new("EXPORT_ROOT", None)
@@ -155,10 +216,12 @@ def process(cfg):
     if rest:
         groups[name] = rest
 
-    lines = [f"Model: {src}", f"Scara: {scale:.4f}  inaltime finala: {cfg['height']} m  ancorare: {cfg['anchor']}", ""]
+    size_txt = f"latime finala: {cfg['width']} m" if "width" in cfg else f"inaltime finala: {cfg['height']} m"
+    lines = [f"Model: {src}", f"Scara: {scale:.4f}  {size_txt}  ancorare: {cfg['anchor']}", ""]
     for fname, objs in groups.items():
         export_objs(objs, os.path.join(out_dir, fname + ".obj"))
         fix_mtl(os.path.join(out_dir, fname + ".mtl"))
+        add_missing_maps(os.path.join(out_dir, fname + ".mtl"))
         lines.append(f"{fname}.obj:")
         for o in objs:
             p = world_points(o)

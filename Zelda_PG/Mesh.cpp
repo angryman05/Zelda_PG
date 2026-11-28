@@ -30,7 +30,7 @@ namespace gps {
 	}
 
 	/* Mesh drawing function - also applies associated textures */
-	void Mesh::Draw(gps::Shader shader)	{
+	void Mesh::Draw(gps::Shader shader, GLsizei instanceCount)	{
 
 		shader.useShaderProgram();
 
@@ -55,7 +55,10 @@ namespace gps {
 		glUniform1i(glGetUniformLocation(shader.shaderProgram, "hasSpecularMap"), hasSpecularMap);
 
 		glBindVertexArray(this->buffers.VAO);
-		glDrawElements(GL_TRIANGLES, (GLsizei)this->indices.size(), GL_UNSIGNED_INT, 0);
+		if (instanceCount > 0)
+			glDrawElementsInstanced(GL_TRIANGLES, (GLsizei)this->indices.size(), GL_UNSIGNED_INT, 0, instanceCount);
+		else
+			glDrawElements(GL_TRIANGLES, (GLsizei)this->indices.size(), GL_UNSIGNED_INT, 0);
 		glBindVertexArray(0);
 
         for(GLuint i = 0; i < this->textures.size(); i++) {

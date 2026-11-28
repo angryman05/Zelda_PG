@@ -1,0 +1,17 @@
+newmtl dirt
+Ka 1 1 1
+Kd 1 1 1
+Ks 0.03 0.03 0.03
+Ns 8
+d 1
+illum 2
+map_Kd dirt.png
+
+newmtl rock
+Ka 1 1 1
+Kd 1 1 1
+Ks 0.15 0.15 0.15
+Ns 24
+d 1
+illum 2
+map_Kd rock.png

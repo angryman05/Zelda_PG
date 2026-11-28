@@ -61,7 +61,9 @@ namespace gps {
 
 	    Buffers getBuffers();
 
-	    void Draw(gps::Shader shader);
+	    // instanceCount = 0: normal draw; > 0: instanced draw (the per-instance model
+	    // matrices must already be attached to the VAO, see Model3D::SetupInstancing)
+	    void Draw(gps::Shader shader, GLsizei instanceCount = 0);
 
     private:
         /*  Render data  */

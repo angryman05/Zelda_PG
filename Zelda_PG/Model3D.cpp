@@ -20,6 +20,38 @@ namespace gps {
 			meshes[i].Draw(shaderProgram);
 	}
 
+	void Model3D::SetupInstancing(const std::vector<glm::mat4>& modelMatrices) {
+
+		instanceCount = (GLsizei)modelMatrices.size();
+		if (instanceCount == 0)
+			return;
+
+		glGenBuffers(1, &instanceVBO);
+		glBindBuffer(GL_ARRAY_BUFFER, instanceVBO);
+		glBufferData(GL_ARRAY_BUFFER, modelMatrices.size() * sizeof(glm::mat4), &modelMatrices[0], GL_STATIC_DRAW);
+
+		// every mesh of the model has its own VAO: attach the same matrices to all of them.
+		// A vertex attribute has at most 4 floats, so a mat4 takes 4 locations (its columns)
+		for (size_t m = 0; m < meshes.size(); m++) {
+			glBindVertexArray(meshes[m].getBuffers().VAO);
+			for (GLuint col = 0; col < 4; col++) {
+				glEnableVertexAttribArray(3 + col);
+				glVertexAttribPointer(3 + col, 4, GL_FLOAT, GL_FALSE, sizeof(glm::mat4), (GLvoid*)(col * sizeof(glm::vec4)));
+				glVertexAttribDivisor(3 + col, 1);   // next matrix for every instance
+			}
+		}
+		glBindVertexArray(0);
+		glBindBuffer(GL_ARRAY_BUFFER, 0);
+	}
+
+	void Model3D::DrawInstanced(gps::Shader shaderProgram) {
+
+		if (instanceCount == 0)
+			return;
+		for (int i = 0; i < meshes.size(); i++)
+			meshes[i].Draw(shaderProgram, instanceCount);
+	}
+
 	// Does the parsing of the .obj file and fills in the data structure
 	void Model3D::ReadOBJ(std::string fileName, std::string basePath) {
 
@@ -227,7 +259,7 @@ namespace gps {
 		glTexImage2D(
 			GL_TEXTURE_2D,
 			0,
-			GL_SRGB, //GL_SRGB,//GL_RGBA,
+			GL_SRGB_ALPHA, // sRGB colors + alpha channel (leaves are cut out with alpha test)
 			x,
 			y,
 			0,
@@ -247,6 +279,9 @@ namespace gps {
 	}
 
 	Model3D::~Model3D() {
+
+        if (instanceVBO != 0)
+            glDeleteBuffers(1, &instanceVBO);
 
         for (size_t i = 0; i < loadedTextures.size(); i++) {
 
