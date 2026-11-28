@@ -109,9 +109,8 @@ int fpsFrames = 0;
 // ---------------- objects ----------------
 gps::Model3D linkModel;
 bool linkLoaded = false;
-float linkScale = 1.0f;            // computed so that Link is LINK_HEIGHT meters tall
-glm::vec3 linkOffset(0.0f);        // puts the model's feet on y = 0, centered on X/Z
-const float LINK_HEIGHT = 1.7f;
+// scripts/export_model.py already exports Link at real scale (1.75 m),
+// with the feet on y = 0 and centered on X/Z, so no scaling is needed here
 
 // placeholder boxes (in place of the houses until the Blender models are ready),
 // useful to check the shadows: position of the base center + size
@@ -412,20 +411,13 @@ gps::Mesh* createCube() {
 }
 
 void initModels() {
-	const char* linkPath = "models/link/DolLinkR1.obj";
+	// link_courage.obj (transparent in the original model) is intentionally not loaded
+	const char* linkPath = "models/link/link.obj";
 	std::ifstream test(linkPath);
 	if (test.good()) {
 		test.close();
 		linkModel.LoadModel(linkPath, "models/link/");
 		linkLoaded = true;
-
-		// normalize the model size: LINK_HEIGHT meters tall, feet on the floor, centered on X/Z
-		glm::vec3 mn = linkModel.getMinBounds();
-		glm::vec3 mx = linkModel.getMaxBounds();
-		float height = mx.y - mn.y;
-		if (height > 0.0f)
-			linkScale = LINK_HEIGHT / height;
-		linkOffset = glm::vec3(-(mn.x + mx.x) / 2.0f, -mn.y, -(mn.z + mx.z) / 2.0f);
 	}
 	else {
 		std::cerr << "WARNING: " << linkPath << " not found (check the working directory)" << std::endl;
@@ -554,8 +546,6 @@ void drawObjects(gps::Shader shader, bool depthPass) {
 	if (linkLoaded) {
 		glm::mat4 m = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, 0.0f));
 		m = glm::rotate(m, glm::radians(angleY), glm::vec3(0.0f, 1.0f, 0.0f));
-		m = glm::scale(m, glm::vec3(linkScale));
-		m = glm::translate(m, linkOffset);
 		sendModel(m);
 		linkModel.Draw(shader);
 	}
