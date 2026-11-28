@@ -34,6 +34,8 @@ namespace gps {
 
 		// Axis-aligned bounding box of the model (in object space)
 		glm::vec3 getMinBounds() { return minBounds; }
+		// false if the .obj file could not be read (the model has nothing to draw)
+		bool IsLoaded() { return !meshes.empty(); }
 		glm::vec3 getMaxBounds() { return maxBounds; }
 
     private:

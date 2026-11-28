@@ -15,9 +15,27 @@ import shutil
 import traceback
 import numpy as np
 
-PROJECT_MODELS = r"C:\Facultate\An3sem1\PG\proiect\Zelda_PG\Zelda_PG\models"
+# folderul cu modelele descarcate de pe Sketchfab (cate un subfolder per model, cu
+# scene.gltf); se poate schimba cu variabila de mediu ZELDA_MODELS_SRC
+SOURCE_DIR = os.environ.get("ZELDA_MODELS_SRC", r"D:\Modele 3D")
 
-# Verifica numele folderelor din D:\Modele 3D\ si corecteaza "src" daca difera.
+
+def project_models_dir():
+    """Zelda_PG/models, relativ la folderul scriptului (scripts/ e langa Zelda_PG/)."""
+    here = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else ""
+    if here and os.path.isdir(os.path.join(here, "..", "Zelda_PG")):
+        return os.path.normpath(os.path.join(here, "..", "Zelda_PG", "models"))
+    # rulat din editorul de text al Blender (fara __file__): calea proiectului
+    return r"C:\Facultate\An3sem1\PG\proiect\Zelda_PG\Zelda_PG\models"
+
+
+PROJECT_MODELS = project_models_dir()
+
+
+def src(folder):
+    return os.path.join(SOURCE_DIR, folder, "scene.gltf")
+
+# Numele folderelor din SOURCE_DIR sunt cele din arhivele descarcate de pe Sketchfab.
 #   height : inaltimea finala in metri
 #   width  : (in loc de height) latimea maxima pe orizontala, in metri - pentru modelele
 #            plate sau late (apa, nori), la care inaltimea nu e o masura buna
@@ -28,39 +46,53 @@ PROJECT_MODELS = r"C:\Facultate\An3sem1\PG\proiect\Zelda_PG\Zelda_PG\models"
 #            pentru parti animate; restul mesh-urilor merg in <nume>.obj
 MODELS = [
     # "Courage" (Object_3) e transparent in glTF (alpha 0) -> OBJ separat, nu se incarca in OpenGL
-    dict(name="link", src=r"D:\Modele 3D\ocarina_of_time_link\scene.gltf",
+    dict(name="link", src=src("ocarina_of_time_link"),
          height=1.75, anchor="ground", split={"courage": ["Object_3"]}),
     # aripile separate de corp (sfera), cate un OBJ pe parte, ca sa bata in sensuri opuse
-    dict(name="navi", src=r"D:\Modele 3D\navi_fairy_of_link__zelda\scene.gltf",
+    dict(name="navi", src=src("navi_fairy_of_link__zelda"),
          height=0.30, anchor="center",
          split={"wing_left": ["Cube.001", "Cube.002"], "wing_right": ["Cube_0", "Cube.003"]}),
     # Makar vine cu o mica diorama de apa (cilindrul, valurile, spuma, o piatra: Object_2/4/5/8) ->
     # OBJ separat, nefolosit (in scena sta pe lacul nostru); ramane el + frunza de nufar
-    dict(name="makar", src=r"D:\Modele 3D\makar\scene.gltf", height=0.9, anchor="ground",
+    dict(name="makar", src=src("makar"), height=0.9, anchor="ground",
          split={"diorama": ["Object_2", "Object_4", "Object_5", "Object_8"]}),
-    dict(name="sanae", src=r"D:\Modele 3D\updated_sanae_kochiya_touhou_project\scene.gltf",
+    dict(name="sanae", src=src("updated_sanae_kochiya_touhou_project"),
          height=1.6, anchor="ground"),
-    dict(name="utsuho", src=r"D:\Modele 3D\reiuji_utsuho__touhou_project\scene.gltf",
+    dict(name="utsuho", src=src("reiuji_utsuho__touhou_project"),
          height=1.7, anchor="ground"),
     # apa: forma statica (animatia din glTF e cu shape keys; valurile se animeaza in shader)
     # contine 4 planuri suprapuse (14 m, 2 x 7 m si unul foarte mic); folosim doar planul
     # mare (water_main.obj), celelalte ar "palpai" (z-fighting) peste el
-    dict(name="water", src=r"D:\Modele 3D\water_waves\scene.gltf", width=14.0, anchor="center",
+    dict(name="water", src=src("water_waves"), width=14.0, anchor="center",
          split={"main": ["CopyShape.003"]}),
-    dict(name="cloud", src=r"D:\Modele 3D\fluffy_cloud\scene.gltf", width=30.0, anchor="center"),
+    dict(name="cloud", src=src("fluffy_cloud"), width=30.0, anchor="center"),
     # copacii padurii: fiecare copac e un model separat, cu baza in origine (instancing)
-    dict(name="tree_a", src=r"D:\Modele 3D\low_poly_trees_free\scene.gltf", height=7.0, anchor="ground",
+    dict(name="tree_a", src=src("low_poly_trees_free"), height=7.0, anchor="ground",
          select=["Object_4", "Object_5"]),
-    dict(name="tree_b", src=r"D:\Modele 3D\low_poly_trees_free\scene.gltf", height=7.0, anchor="ground",
+    dict(name="tree_b", src=src("low_poly_trees_free"), height=7.0, anchor="ground",
          select=["Object_7", "Object_8"]),
-    dict(name="tree_c", src=r"D:\Modele 3D\low_poly_trees_free\scene.gltf", height=7.0, anchor="ground",
+    dict(name="tree_c", src=src("low_poly_trees_free"), height=7.0, anchor="ground",
          select=["Object_10", "Object_11"]),
-    dict(name="tree_d", src=r"D:\Modele 3D\tree_low_poly_lowpoly\scene.gltf", height=7.0, anchor="ground",
+    dict(name="tree_d", src=src("tree_low_poly_lowpoly"), height=7.0, anchor="ground",
          select=["Tree 1_Tree"]),
-    dict(name="tree_e", src=r"D:\Modele 3D\tree_low_poly_lowpoly\scene.gltf", height=7.0, anchor="ground",
+    dict(name="tree_e", src=src("tree_low_poly_lowpoly"), height=7.0, anchor="ground",
          select=["Tree 2_Tree"]),
-    dict(name="fantasy_tree", src=r"D:\Modele 3D\stylized_low_poly_fantasy_tree\scene.gltf",
+    dict(name="fantasy_tree", src=src("stylized_low_poly_fantasy_tree"),
          height=9.0, anchor="ground"),
+    # tarabele din piata; "COLLIDER" e o cutie invizibila (pentru motoare de jocuri) -> exclusa
+    dict(name="stall_1", src=src("low_poly_market_stall_1"), height=3.0,
+         anchor="ground", select=["Medieval"]),
+    dict(name="stall_3", src=src("low_poly_market_stall_3"), height=3.2,
+         anchor="ground", select=["Medieval"]),
+    dict(name="potion_stall", src=src("potion_stall_-_legend_of_zelda"),
+         height=2.6, anchor="ground"),
+    # vanzatorii
+    dict(name="kris", src=src("kris_dremmurr_dark_world_sprite_accurate_e"),
+         height=1.6, anchor="ground"),
+    dict(name="malon", src=src("adult_maloncremia_-_oot3dmm3d"),
+         height=1.65, anchor="ground"),
+    dict(name="sabrina", src=src("sabrina_pleased_to_meet_you"),
+         height=1.65, anchor="ground"),
 ]
 
 # filtru din linia de comanda: dupa "--" vin numele modelelor de exportat

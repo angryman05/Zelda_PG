@@ -16,8 +16,13 @@ import numpy as np
 from mathutils import Vector
 
 # ------------------------------------------------------------------ setari
-SRC_GLTF = r"D:\Modele 3D\windmill_game_ready\scene.gltf"
-OUT_DIR = r"C:\Facultate\An3sem1\PG\proiect\Zelda_PG\Zelda_PG\models\windmill"
+# folderul cu modelele descarcate (variabila de mediu ZELDA_MODELS_SRC, ca in export_model.py)
+SOURCE_DIR = os.environ.get("ZELDA_MODELS_SRC", r"D:\Modele 3D")
+SRC_GLTF = os.path.join(SOURCE_DIR, "windmill_game_ready", "scene.gltf")
+if "__file__" in globals() and os.path.isdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Zelda_PG")):
+    OUT_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Zelda_PG", "models", "windmill"))
+else:   # rulat din editorul de text al Blender (fara __file__)
+    OUT_DIR = r"C:\Facultate\An3sem1\PG\proiect\Zelda_PG\Zelda_PG\models\windmill"
 TARGET_HEIGHT = 12.0          # inaltimea morii in metri (1 unitate OpenGL = 1 m)
 BLADES_KEY = "polySurface142"  # mesh-ul palelor (din raport: 86 bucati, sus pe moara)
 # --------------------------------------------------------------------------

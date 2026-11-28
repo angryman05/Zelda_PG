@@ -72,7 +72,11 @@ namespace gps {
 
 		if (!ret) {
 
-			exit(1);
+			// the models downloaded from Sketchfab are not in the git repository (see
+			// docs/surse.md): a missing model stays empty (Draw does nothing) instead of
+			// closing the program, so the scene still runs with what is available
+			std::cerr << "WARNING: could not load " << fileName << " - missing model? (see docs/surse.md)" << std::endl;
+			return;
 		}
 
 		std::cout << "# of shapes    : " << shapes.size() << std::endl;

@@ -232,6 +232,37 @@ GLuint boundsVAO = 0, boundsVBO = 0;     // the 12 edges of the unit cube (GL_LI
 gps::Model3D sanaeModel;
 gps::Model3D utsuhoModel;
 gps::Model3D makarModel;
+
+// ---------------- the market in the village square ----------------
+// three stalls on an arc around the fountain, each with its counter towards the
+// fountain, and a seller behind every counter, looking at the square.
+// MODEL_FRONT = the direction the counter faces in the model's own coordinates; the
+// stall is turned so that this direction becomes `facing` (towards the fountain)
+gps::Model3D stall1Model, stall3Model, potionStallModel;
+gps::Model3D krisModel, malonModel, sabrinaModel;
+struct MarketStall {
+	const char* stallName;
+	gps::Model3D* stall;
+	glm::vec3 modelFront;      // where the counter looks, in model coordinates
+	const char* sellerName;
+	gps::Model3D* seller;
+	glm::vec3 position;        // center of the stall, on the ground
+	float sellerBack;          // how far behind the stall's center the seller stands
+	float sellerSide;          // how far to the side (along the stall), 0 = behind the middle
+};
+const MarketStall MARKET[] = {
+	// west of the fountain, between the lantern and the watchtower: potions, sold by Kris
+	{ "Taraba cu potiuni", &potionStallModel, glm::vec3(0.0f, 0.0f, 1.0f),
+	  "Kris", &krisModel, glm::vec3(-8.5f, 0.0f, 1.5f), 1.1f, 0.0f },
+	// east of the fountain, before the road to the graveyard: Malon
+	{ "Taraba 1", &stall1Model, glm::vec3(1.0f, 0.0f, 0.0f),
+	  "Malon", &malonModel, glm::vec3(8.5f, 0.0f, 1.0f), 0.5f, 0.0f },
+	// north-east, next to the stairs to the terrace: Sabrina. The tall jugs of this stall
+	// would hide her, so she stands next to its end (the one towards the free square)
+	{ "Taraba 3", &stall3Model, glm::vec3(1.0f, 0.0f, 0.0f),
+	  "Sabrina", &sabrinaModel, glm::vec3(7.0f, 0.0f, -7.0f), -0.3f, 3.4f },
+};
+const int NR_STALLS = sizeof(MARKET) / sizeof(MARKET[0]);
 // Sanae and Utsuho stand on the terrace in front of the windmill, facing each other:
 // on a line perpendicular to the direction the windmill faces, 2.4 m apart
 const glm::vec3 DUO_CENTER(13.7f, 3.0f, -21.3f);
@@ -296,14 +327,14 @@ const std::vector<glm::vec3> TOUR_POINTS = {
 	glm::vec3(  0.0f, 2.5f, 38.0f),    //  6 under the gate beam (3.9 m)
 	glm::vec3( -0.5f, 2.6f, 28.0f),    //  7 between the lanterns (heads at x = +-1.75)
 	glm::vec3(  0.0f, 3.0f, 16.0f),    //  8
-	glm::vec3(  5.0f, 3.8f, 5.0f),     //  9 the square, around the fountain (3.6 m)
-	glm::vec3(  8.0f, 4.5f, -4.0f),    // 10
+	glm::vec3(  5.0f, 5.0f, 5.0f),     //  9 the square, above the fountain (3.6 m) and the stalls (3.2 m)
+	glm::vec3(  8.0f, 5.5f, -4.0f),    // 10
 	glm::vec3(  3.0f, 5.5f, -12.0f),   // 11 up the stairs to the terrace
 	glm::vec3( 10.0f, 7.0f, -20.0f),   // 12 in front of the windmill
 	glm::vec3(  8.0f, 12.0f, -32.0f),  // 13 over the terrace: above the crown of the fantasy tree (11 m)
 	glm::vec3( -8.0f, 12.0f, -30.0f),  // 14 next to the big tree (its crown is 5 m away)
 	glm::vec3( -4.0f, 5.5f, -8.0f),    // 15 back over the terrace wall
-	glm::vec3( -6.0f, 4.0f, 2.0f),     // 16
+	glm::vec3( -6.0f, 4.5f, 2.0f),     // 16 next to the potion stall
 	glm::vec3( -2.0f, 2.8f, 6.5f),     // 17
 	glm::vec3(  1.9f, 1.9f, 3.8f),     // 18 next to Link
 };
@@ -715,6 +746,12 @@ void initModels() {
 	sanaeModel.LoadModel("models/sanae/sanae.obj", "models/sanae/");
 	utsuhoModel.LoadModel("models/utsuho/utsuho.obj", "models/utsuho/");
 	makarModel.LoadModel("models/makar/makar.obj", "models/makar/");
+	stall1Model.LoadModel("models/stall_1/stall_1.obj", "models/stall_1/");
+	stall3Model.LoadModel("models/stall_3/stall_3.obj", "models/stall_3/");
+	potionStallModel.LoadModel("models/potion_stall/potion_stall.obj", "models/potion_stall/");
+	krisModel.LoadModel("models/kris/kris.obj", "models/kris/");
+	malonModel.LoadModel("models/malon/malon.obj", "models/malon/");
+	sabrinaModel.LoadModel("models/sabrina/sabrina.obj", "models/sabrina/");
 	waterModel.LoadModel("models/water/water_main.obj", "models/water/");
 	lakeRimModel.LoadModel("models/lake/lake_rim.obj", "models/lake/");
 	cloudModel.LoadModel("models/cloud/cloud.obj", "models/cloud/");
@@ -764,6 +801,20 @@ void initModels() {
 	const float makarScale = 1.8f;
 	glm::vec3 makarPos = LAKE_CENTER + glm::vec3(0.0f, 0.16f - 0.39f * makarScale, 0.0f);
 	sceneObjects.push_back({ "Makar", &makarModel, makarPos, 200.0f, makarScale, makarPos, 200.0f, makarScale });
+
+	// the market: every stall faces the fountain (in the origin). A rotation around Y adds
+	// its angle to the angle atan2(x, z) of a direction, so the stall turns by
+	// angle(facing) - angle(modelFront); the sellers look along +Z in their models
+	for (int i = 0; i < NR_STALLS; i++) {
+		const MarketStall& m = MARKET[i];
+		glm::vec3 facing = glm::normalize(glm::vec3(-m.position.x, 0.0f, -m.position.z));
+		float facingAngle = glm::degrees(atan2(facing.x, facing.z));
+		float stallYaw = facingAngle - glm::degrees(atan2(m.modelFront.x, m.modelFront.z));
+		glm::vec3 along(facing.z, 0.0f, -facing.x);           // along the stall (perpendicular)
+		glm::vec3 sellerPos = m.position - facing * m.sellerBack + along * m.sellerSide;
+		sceneObjects.push_back({ m.stallName, m.stall, m.position, stallYaw, 1.0f, m.position, stallYaw, 1.0f });
+		sceneObjects.push_back({ m.sellerName, m.seller, sellerPos, facingAngle, 1.0f, sellerPos, facingAngle, 1.0f });
+	}
 
 	// clouds: random but always the same (fixed seed), 38 - 55 m high and 70 - 140 m
 	// away, so from the village they are seen above the mountains (10 - 30 degrees
@@ -997,11 +1048,11 @@ void updateAnimations() {
 	}
 
 	// Navi: Lissajous curve (different frequencies on X, Y, Z) above the village
-	// square, so the path never looks like a simple circle. The height (3.7 - 4.7 m)
-	// keeps her above the fountain (3.6 m) and Link; the square is free of houses
+	// square, so the path never looks like a simple circle. The height (4.1 - 5.1 m)
+	// keeps her above the fountain (3.6 m), the market stalls (3.2 m) and Link; the square is free of houses
 	// for |x| < 7 and -5 < z < 7
 	glm::vec3 pathPos(7.0f * sin(0.5f * t),
-	                  4.2f + 0.5f * sin(1.3f * t),
+	                  4.6f + 0.5f * sin(1.3f * t),
 	                  1.0f + 6.0f * sin(0.8f * t));
 	// velocity = derivative of the position; Navi turns to face where she goes
 	glm::vec3 vel(3.5f * cos(0.5f * t), 0.0f, 4.8f * cos(0.8f * t));
@@ -1316,7 +1367,7 @@ void renderScene() {
 	// ---------- bounding box of the selected object (yellow lines) ----------
 	// the unit cube is scaled / moved to the model's min-max corners (object space),
 	// then gets the object's own model matrix -> it turns and scales with the object
-	if (selectedObject >= 0 && tourPhase == TOUR_OFF) {
+	if (selectedObject >= 0 && tourPhase == TOUR_OFF && sceneObjects[selectedObject].model->IsLoaded()) {
 		const SceneObject& o = sceneObjects[selectedObject];
 		glm::vec3 mn = o.model->getMinBounds(), mx = o.model->getMaxBounds();
 		glm::mat4 m = getObjectMatrix(o) * glm::translate(glm::mat4(1.0f), mn) * glm::scale(glm::mat4(1.0f), mx - mn);
@@ -1371,7 +1422,7 @@ void drawOverlay() {
 			"+ / -             viteza vantului (moara, morisci, copaci)\n"
 			"N                 Navi\n"
 			"B                 Blinn-Phong / Phong\n"
-			"O                 selecteaza obiectul urmator (Link, moara, Sanae, Utsuho, Makar)\n"
+			"O                 selecteaza obiectul urmator (personaje, moara, tarabe)\n"
 			"sageti, PgUp/PgDn muta obiectul selectat (pe sol / pe Y)\n"
 			"Q / E   Z / X     roteste / scaleaza obiectul selectat\n"
 			"Backspace         reseteaza obiectul selectat\n"
@@ -1447,7 +1498,7 @@ int main(int argc, const char * argv[]) {
 		<< "  SPACE / L-CTRL   - up / down\n"
 		<< "  L-SHIFT          - fast movement\n"
 		<< "  1 / 2 / 3 / 4    - solid / wireframe / points / flat-smooth\n"
-		<< "  O                - select the next object (Link, windmill, Sanae, Utsuho, Makar)\n"
+		<< "  O                - select the next object (characters, windmill, stalls)\n"
 		<< "  arrows, PgUp/PgDn- move the selected object\n"
 		<< "  Q / E, Z / X     - rotate / scale the selected object (Backspace = reset)\n"
 		<< "  + / -            - wind speed (windmill blades)\n"
