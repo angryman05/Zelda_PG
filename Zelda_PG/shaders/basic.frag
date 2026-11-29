@@ -29,6 +29,16 @@ uniform float linear;
 uniform float quadratic;
 const float LIGHT_CUTOFF = 35.0f;   //meters, see the point light loop in main()
 
+//flashlight (J): a SPOT light held by the camera. Lighting is computed in eye space, where
+//the camera is always in the origin looking along -Z, so the flashlight needs no matrices:
+//its position and direction are constants in eye space
+uniform int spotEnabled;
+uniform vec3 spotColor;
+uniform float spotCosInner;     //cos of the angle of the fully lit cone
+uniform float spotCosOuter;     //cos of the angle where the light ends (soft edge between)
+const vec3 SPOT_POSITION = vec3(0.25f, -0.2f, 0.0f);   //a bit to the right and down: in the hand
+const vec3 SPOT_DIRECTION = vec3(0.0f, 0.0f, -1.0f);
+
 //------------------------------------------------------------
 // Material
 //------------------------------------------------------------
@@ -248,6 +258,22 @@ void main()
 		float att = 1.0f / (constant + linear * dist + quadratic * (dist * dist));
 
 		color += blinnPhong(lightDirN, pointLightColor[i], att, normalEye, viewDirN, 1.0f);
+	}
+
+	//flashlight (spot light): a point light that shines only inside a cone. The angle
+	//between the cone axis and the direction to the fragment decides how much light the
+	//fragment gets: full inside the inner cone, nothing outside the outer cone, and a
+	//smooth transition between them (smoothstep on the cosines)
+	if (spotEnabled == 1) {
+		vec3 toFragment = fPosEye.xyz - SPOT_POSITION;
+		float dist = length(toFragment);
+		float cosAngle = dot(toFragment / dist, SPOT_DIRECTION);
+		float cone = smoothstep(spotCosOuter, spotCosInner, cosAngle);
+		if (cone > 0.0f) {
+			//attenuation: lab 8, Table 1, distance 100 (a flashlight reaches far)
+			float att = 1.0f / (1.0f + 0.045f * dist + 0.0075f * dist * dist);
+			color += blinnPhong(-toFragment / dist, spotColor, att * cone, normalEye, viewDirN, 1.0f);
+		}
 	}
 
 	color = min(color, 1.0f);

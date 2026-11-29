@@ -423,6 +423,24 @@ const float RAIN_BOX_SIZE = 50.0f;     // the drops fill a 50 x 30 x 50 m box ar
 const float RAIN_BOX_HEIGHT = 30.0f;
 const float RAIN_FALL_SPEED = 9.0f;    // m/s, about the speed of real raindrops
 
+// ---------------- lightning (K) ----------------
+// only while it rains hard, at random moments 5 - 12 s apart
+bool lightningEnabled = true;
+float lightningFlash = 0.0f;   // 0 .. 1, brightness of the current flash
+double lightningStart = -100.0;
+double nextLightning = 0.0;
+
+// ---------------- flashlight (J) ----------------
+// a spot light held by the camera (see basic.frag)
+bool flashlightEnabled = false;
+const glm::vec3 FLASHLIGHT_COLOR(2.6f, 2.45f, 2.15f);      // warm white, strong (> 1: it must win over the attenuation)
+const float FLASHLIGHT_INNER = 12.0f;  // degrees: fully lit cone
+const float FLASHLIGHT_OUTER = 24.0f;  // degrees: the light ends here
+
+// ---------------- camera position (I) ----------------
+// shown on the screen; useful to choose the coordinates of new tour points
+bool cameraInfoVisible = false;
+
 // ---------------- borderless fullscreen (F11) ----------------
 bool fullscreen = false;
 int windowedX, windowedY, windowedWidth, windowedHeight;   // to restore the window
@@ -618,6 +636,23 @@ void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int
 			tourSideView = !tourSideView;
 			std::cout << (tourSideView ? "Tour camera: side view" : "Tour camera: Navi's point of view") << std::endl;
 			break;
+		case GLFW_KEY_J:
+			flashlightEnabled = !flashlightEnabled;
+			std::cout << "Flashlight " << (flashlightEnabled ? "ON" : "OFF") << std::endl;
+			break;
+		case GLFW_KEY_K:
+			lightningEnabled = !lightningEnabled;
+			// for the demo: when switched on while it rains, the first flash comes at once
+			nextLightning = glfwGetTime();
+			std::cout << "Lightning " << (lightningEnabled ? "ON" : "OFF") << std::endl;
+			break;
+		case GLFW_KEY_I: {
+			cameraInfoVisible = !cameraInfoVisible;
+			// also printed in the console, ready to be copied into TOUR_POINTS
+			glm::vec3 c = glm::vec3(glm::inverse(view)[3]);
+			printf("camera: glm::vec3(%.1ff, %.1ff, %.1ff)\n", c.x, c.y, c.z);
+			break;
+		}
 		case GLFW_KEY_R:
 			rainEnabled = !rainEnabled;
 			std::cout << "Rain " << (rainEnabled ? "ON" : "OFF") << std::endl;
@@ -1139,6 +1174,22 @@ void updateAnimations() {
 	float rainStep = 0.5f * deltaTime;
 	rainAmount += glm::clamp(rainTarget - rainAmount, -rainStep, rainStep);
 
+	// lightning: a new flash at a random moment, only while it rains hard
+	double now = glfwGetTime();
+	if (lightningEnabled && rainAmount > 0.8f) {
+		if (now >= nextLightning) {
+			lightningStart = now;
+			nextLightning = now + 5.0 + (rand() % 700) / 100.0;    // 5 - 12 s later
+		}
+	}
+	else if (now > nextLightning) {
+		nextLightning = now + 2.0;   // the first flash ~2 s after the rain gets strong
+	}
+	// a real lightning is not a single flash: it fades out quickly (exp) and flickers
+	// (cos) for about half a second
+	float age = (float)(now - lightningStart);
+	lightningFlash = (age < 0.6f) ? glm::clamp(exp(-6.0f * age) * (0.75f + 0.25f * cos(50.0f * age)), 0.0f, 1.0f) : 0.0f;
+
 	// lanterns: the intensity is a sum of sines with "unrelated" frequencies and a
 	// different phase per lantern, so the flicker looks irregular and the two
 	// lanterns do not pulse together
@@ -1312,6 +1363,10 @@ void renderScene() {
 	float sceneFogDensity = fogDensity * (1.0f + 0.8f * rainAmount);
 	float fogGrey = (fogColor.r + fogColor.g + fogColor.b) / 3.0f;
 	glm::vec3 sceneFogColor = glm::mix(fogColor, glm::vec3(fogGrey), 0.6f * rainAmount);
+	// lightning: for a moment a strong bluish-white light comes from the sky (it uses the
+	// direction of the directional light, so it also casts shadows) and lights the fog
+	sceneLightColor += lightningFlash * glm::vec3(1.6f, 1.7f, 2.0f);
+	sceneFogColor = glm::mix(sceneFogColor, glm::vec3(0.6f, 0.62f, 0.7f), 0.5f * lightningFlash);
 
 	myCustomShader.useShaderProgram();
 	GLuint prog = myCustomShader.shaderProgram;
@@ -1337,6 +1392,10 @@ void renderScene() {
 	glUniform1i(glGetUniformLocation(prog, "flatShading"), flatShading ? 1 : 0);
 	glUniform1i(glGetUniformLocation(prog, "shadowsEnabled"), shadowsEnabled ? 1 : 0);
 	glUniform1i(glGetUniformLocation(prog, "usePCF"), usePCF ? 1 : 0);
+	glUniform1i(glGetUniformLocation(prog, "spotEnabled"), flashlightEnabled ? 1 : 0);
+	glUniform3fv(glGetUniformLocation(prog, "spotColor"), 1, glm::value_ptr(FLASHLIGHT_COLOR));
+	glUniform1f(glGetUniformLocation(prog, "spotCosInner"), cos(glm::radians(FLASHLIGHT_INNER)));
+	glUniform1f(glGetUniformLocation(prog, "spotCosOuter"), cos(glm::radians(FLASHLIGHT_OUTER)));
 	glUniform1i(glGetUniformLocation(prog, "fogEnabled"), fogEnabled ? 1 : 0);
 	glUniform1f(glGetUniformLocation(prog, "fogDensity"), sceneFogDensity);
 	glUniform3fv(glGetUniformLocation(prog, "fogColor"), 1, glm::value_ptr(sceneFogColor));
@@ -1378,6 +1437,7 @@ void renderScene() {
 	glUniform3fv(glGetUniformLocation(skyboxShader.shaderProgram, "sunDir"), 1, glm::value_ptr(lightDir));
 	glUniform3fv(glGetUniformLocation(skyboxShader.shaderProgram, "sunColor"), 1, glm::value_ptr(sceneLightColor));
 	glUniform1f(glGetUniformLocation(skyboxShader.shaderProgram, "skyDim"), 0.4f * rainAmount);
+	glUniform1f(glGetUniformLocation(skyboxShader.shaderProgram, "lightningFlash"), lightningFlash);
 	glUniform1i(glGetUniformLocation(skyboxShader.shaderProgram, "isNight"), isNight ? 1 : 0);
 	glUniform1i(glGetUniformLocation(skyboxShader.shaderProgram, "fogEnabled"), fogEnabled ? 1 : 0);
 	glUniform3fv(glGetUniformLocation(skyboxShader.shaderProgram, "fogColor"), 1, glm::value_ptr(sceneFogColor));
@@ -1561,6 +1621,19 @@ void drawOverlay() {
 			retina_height - 30.0f * ui, s, glm::vec4(1.0f, 1.0f, 1.0f, 0.85f));
 	}
 
+	if (cameraInfoVisible) {
+		// position and direction of the camera that is used now (free camera or tour)
+		glm::mat4 inv = glm::inverse(view);
+		glm::vec3 pos = glm::vec3(inv[3]);
+		glm::vec3 dir = -glm::vec3(inv[2]);            // the camera looks along its -Z axis
+		char info[160];
+		snprintf(info, sizeof(info), "camera (%.1f, %.1f, %.1f)   yaw %.0f   pitch %.0f   [I] ascunde",
+			pos.x, pos.y, pos.z, glm::degrees(atan2(dir.z, dir.x)), glm::degrees(asin(glm::clamp(dir.y, -1.0f, 1.0f))));
+		float s = 1.6f * ui;
+		textRenderer.DrawText(info, retina_width - textRenderer.TextWidth(info, s) - 20.0f * ui, 20.0f * ui, s,
+			glm::vec4(0.6f, 1.0f, 0.6f, 1.0f));
+	}
+
 	if (helpVisible) {
 		const std::string help =
 			"W A S D, mouse    miscare / privire  (M elibereaza cursorul)\n"
@@ -1578,7 +1651,9 @@ void drawOverlay() {
 			"Q / E   Z / X     roteste / scaleaza obiectul selectat\n"
 			"Backspace         reseteaza obiectul selectat\n"
 			"V                 mod eco: ~60 FPS, umbre la fiecare al 2-lea cadru\n"
-			"R                 ploaie      F11  ecran complet (borderless)\n"
+			"R                 ploaie      K  fulger (cand ploua)\n"
+			"J                 lanterna (lumina spot)\n"
+			"I                 pozitia camerei      F11  ecran complet (borderless)\n"
 			"Tab               ascunde lista      Esc  iesire";
 		float titleScale = 2.6f * ui, s = 1.6f * ui, pad = 18.0f * ui;
 		float w = textRenderer.TextWidth(help, s), h = textRenderer.TextHeight(help, s) + 40.0f * ui;
@@ -1689,6 +1764,9 @@ int main(int argc, const char * argv[]) {
 		<< "  V                - eco mode (~60 FPS, shadow map every 2nd frame)\n"
 		<< "  R                - rain on / off\n"
 		<< "  F11              - borderless fullscreen\n"
+		<< "  J                - flashlight (spot light)\n"
+		<< "  K                - lightning (while it rains)\n"
+		<< "  I                - camera position on screen (and in the console)\n"
 		<< "  L                - dusk / night\n"
 		<< "  H                - shadows on / off\n"
 		<< "  P                - PCF (soft shadow edges) on / off\n"

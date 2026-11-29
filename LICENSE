@@ -39,8 +39,8 @@ it and remain under the terms set by their own authors:
      (https://github.com/nothings/stb)
    - tiny_obj_loader.h - Syoyo Fujita and contributors, MIT License
      (https://github.com/tinyobjloader/tinyobjloader)
-   - GLFW, GLEW and GLM are not included in this repository; they keep their
-     own licenses (zlib/libpng, Modified BSD / MIT, MIT).
+   - GLFW (zlib/libpng), GLEW (Modified BSD / MIT) and GLM (MIT) - in external/,
+     copied from the laboratory package; see external/LICENSES.md.
 
 3. 3D models downloaded from Sketchfab - NOT included in this repository; the
    list with the links, the authors and how to export them is in docs/surse.md.
