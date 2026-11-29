@@ -40,6 +40,18 @@
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <thread>
+#include <chrono>
+
+#if defined (_WIN32)
+	// only these two functions of the Windows multimedia library (winmm) are needed, for
+	// the precision of sleep (see main and limitFrameRate). They are declared here instead
+	// of including windows.h, which defines macros such as DrawText -> DrawTextW that
+	// would rename our own functions
+	extern "C" __declspec(dllimport) unsigned int __stdcall timeBeginPeriod(unsigned int uPeriod);
+	extern "C" __declspec(dllimport) unsigned int __stdcall timeEndPeriod(unsigned int uPeriod);
+	#pragma comment(lib, "winmm.lib")
+#endif
 
 int glWindowWidth = 1280;
 int glWindowHeight = 720;
@@ -61,6 +73,20 @@ GLuint depthMapTexture;
 // (ambient, diffuse, specular), so unit 3 is never overwritten
 const int SHADOW_TEXTURE_UNIT = 3;
 bool shadowsEnabled = true;    // H
+
+// ---------------- eco mode (V) ----------------
+// the monitor of the laptop refreshes 165 times per second and vsync renders a frame
+// for every refresh, much more than needed. In eco mode:
+//  - at most 60 frames per second: after each frame the program sleeps until the time
+//    of the next one (limitFrameRate), so the GPU waits instead of drawing frames
+//    that bring nothing new
+//  - the shadow map is rendered only every 2nd frame: the shadows move slowly (wind,
+//    windmill), 30 updates per second are enough
+bool ecoMode = true;
+const double ECO_FRAME_TIME = 1.0 / 60.0;
+double nextFrameDeadline = 0.0;
+long long frameCounter = 0;
+bool shadowMapDirty = true;    // force a shadow map update (first frame, dusk / night)
 bool usePCF = true;            // P
 
 // ---------------- lights ----------------
@@ -158,6 +184,8 @@ gps::Model3D mountainsModel;
 // every tree type is drawn with ONE instanced draw call (all the copies at once)
 const int NR_TREE_TYPES = 5;
 const char* TREE_NAMES[NR_TREE_TYPES] = { "tree_a", "tree_b", "tree_c", "tree_d", "tree_e" };
+// the trees exported from the same Sketchfab file share a folder (and their textures)
+const char* TREE_FOLDERS[NR_TREE_TYPES] = { "trees_free", "trees_free", "trees_free", "trees_lowpoly", "trees_lowpoly" };
 gps::Model3D treeModels[NR_TREE_TYPES];
 gps::Forest forest;
 // the stylized fantasy tree stands in the middle of the terrace, just behind the crossing
@@ -496,9 +524,14 @@ void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int
 			useBlinn = !useBlinn;
 			std::cout << (useBlinn ? "Blinn-Phong" : "Phong") << std::endl;
 			break;
+		case GLFW_KEY_V:
+			ecoMode = !ecoMode;
+			std::cout << "Eco mode " << (ecoMode ? "ON" : "OFF") << std::endl;
+			break;
 		case GLFW_KEY_L:
 			isNight = !isNight;
 			setTimeOfDay();
+			shadowMapDirty = true;      // the light moved: the old shadow map is wrong
 			std::cout << (isNight ? "Night" : "Dusk") << std::endl;
 			break;
 		case GLFW_KEY_H:
@@ -757,7 +790,7 @@ void initModels() {
 	cloudModel.LoadModel("models/cloud/cloud.obj", "models/cloud/");
 
 	for (int t = 0; t < NR_TREE_TYPES; t++) {
-		std::string dir = std::string("models/") + TREE_NAMES[t] + "/";
+		std::string dir = std::string("models/") + TREE_FOLDERS[t] + "/";
 		treeModels[t].LoadModel(dir + TREE_NAMES[t] + ".obj", dir);
 	}
 	fantasyTreeModel.LoadModel("models/fantasy_tree/fantasy_tree.obj", "models/fantasy_tree/");
@@ -1174,20 +1207,26 @@ void renderScene() {
 
 	// ================= pass 1: shadow map (lab 9) =================
 	// always filled (even with the directional light off) so the shader never
-	// reads an uninitialized texture; it is cheap compared with the final pass
-	depthMapShader.useShaderProgram();
-	glUniformMatrix4fv(glGetUniformLocation(depthMapShader.shaderProgram, "lightSpaceTrMatrix"),
-		1, GL_FALSE, glm::value_ptr(lightSpaceTrMatrix));
+	// reads an uninitialized texture. In eco mode only every 2nd frame: in between,
+	// the depth texture simply keeps the previous shadow map
+	frameCounter++;
+	bool updateShadowMap = !ecoMode || shadowMapDirty || (frameCounter % 2 == 0);
+	if (updateShadowMap) {
+		depthMapShader.useShaderProgram();
+		glUniformMatrix4fv(glGetUniformLocation(depthMapShader.shaderProgram, "lightSpaceTrMatrix"),
+			1, GL_FALSE, glm::value_ptr(lightSpaceTrMatrix));
 
-	glViewport(0, 0, SHADOW_WIDTH, SHADOW_HEIGHT);
-	glBindFramebuffer(GL_FRAMEBUFFER, shadowMapFBO);
-	glClear(GL_DEPTH_BUFFER_BIT);
-	// the shadow map must contain the real geometry even in wireframe / points mode
-	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+		glViewport(0, 0, SHADOW_WIDTH, SHADOW_HEIGHT);
+		glBindFramebuffer(GL_FRAMEBUFFER, shadowMapFBO);
+		glClear(GL_DEPTH_BUFFER_BIT);
+		// the shadow map must contain the real geometry even in wireframe / points mode
+		glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
-	drawObjects(depthMapShader, true);
+		drawObjects(depthMapShader, true);
 
-	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+		shadowMapDirty = false;
+	}
 
 	// ================= pass 2: the scene seen from the camera =================
 	glViewport(0, 0, retina_width, retina_height);
@@ -1426,6 +1465,7 @@ void drawOverlay() {
 			"sageti, PgUp/PgDn muta obiectul selectat (pe sol / pe Y)\n"
 			"Q / E   Z / X     roteste / scaleaza obiectul selectat\n"
 			"Backspace         reseteaza obiectul selectat\n"
+			"V                 mod eco: ~60 FPS, umbre la fiecare al 2-lea cadru\n"
 			"Tab               ascunde lista      Esc  iesire";
 		float titleScale = 2.6f * ui, s = 1.6f * ui, pad = 18.0f * ui;
 		float w = textRenderer.TextWidth(help, s), h = textRenderer.TextHeight(help, s) + 40.0f * ui;
@@ -1460,7 +1500,8 @@ void updateTiming() {
 		double fps = fpsFrames / (now - fpsTimer);
 		char fog[16];
 		snprintf(fog, sizeof(fog), "%.4f", fogDensity);
-		std::string title = "Zelda_PG - " + std::to_string((int)(fps + 0.5)) + " FPS - ceata "
+		std::string title = "Zelda_PG - " + std::to_string((int)(fps + 0.5)) + " FPS"
+			+ (ecoMode ? " (eco)" : "") + " - ceata "
 			+ (fogEnabled ? std::string(fog) : std::string("oprita"));
 		glfwSetWindowTitle(glWindow, title.c_str());
 		fpsFrames = 0;
@@ -1468,7 +1509,27 @@ void updateTiming() {
 	}
 }
 
+// eco mode: at most 60 frames per second. The deadline of every frame is computed from
+// the previous deadline (not from "now"), so small delays do not add up and the average
+// stays at 60. If a frame is late it is not made up for (no burst of fast frames).
+void limitFrameRate() {
+	double now = glfwGetTime();
+	if (!ecoMode) {
+		nextFrameDeadline = now;
+		return;
+	}
+	nextFrameDeadline += ECO_FRAME_TIME;
+	if (nextFrameDeadline < now) {
+		nextFrameDeadline = now;
+		return;
+	}
+	std::this_thread::sleep_for(std::chrono::duration<double>(nextFrameDeadline - now));
+}
+
 void cleanup() {
+#if defined (_WIN32)
+	timeEndPeriod(1);
+#endif
 	glDeleteBuffers(1, &boundsVBO);
 	glDeleteVertexArrays(1, &boundsVAO);
 	glDeleteTextures(1, &depthMapTexture);
@@ -1480,6 +1541,12 @@ void cleanup() {
 }
 
 int main(int argc, const char * argv[]) {
+
+#if defined (_WIN32)
+	// by default Windows wakes a sleeping thread only every 15.6 ms; with a 1 ms timer
+	// the frame limiter of the eco mode can keep an even 60 FPS
+	timeBeginPeriod(1);
+#endif
 
 	if (!initOpenGLWindow()) {
 		glfwTerminate();
@@ -1506,6 +1573,7 @@ int main(int argc, const char * argv[]) {
 		<< "  F                - fog on / off, 5 / 6 - thinner / thicker\n"
 		<< "  T                - presentation tour (G - Navi's view / side view)\n"
 		<< "  Tab              - list of controls on screen\n"
+		<< "  V                - eco mode (~60 FPS, shadow map every 2nd frame)\n"
 		<< "  L                - dusk / night\n"
 		<< "  H                - shadows on / off\n"
 		<< "  P                - PCF (soft shadow edges) on / off\n"
@@ -1522,6 +1590,7 @@ int main(int argc, const char * argv[]) {
 
 		glfwPollEvents();
 		glfwSwapBuffers(glWindow);
+		limitFrameRate();
 	}
 
 	cleanup();

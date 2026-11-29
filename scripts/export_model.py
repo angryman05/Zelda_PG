@@ -42,6 +42,8 @@ def src(folder):
 #   anchor : "ground" = talpile pe y = 0, centrat in XZ;  "center" = centrul modelului in origine
 #   select : optional, ["cuvant din numele mesh-ului", ...] -> se exporta doar acele mesh-uri
 #            (un singur copac dintr-un fisier cu mai multi copaci, fiecare ancorat separat)
+#   folder : optional, folderul din models\ (implicit = name); modelele din acelasi fisier
+#            sursa pot sta in acelasi folder si folosesc aceleasi texturi
 #   split  : optional, {"sufix": ["cuvant din numele mesh-ului", ...]} -> OBJ-uri separate
 #            pentru parti animate; restul mesh-urilor merg in <nume>.obj
 MODELS = [
@@ -67,15 +69,15 @@ MODELS = [
          split={"main": ["CopyShape.003"]}),
     dict(name="cloud", src=src("fluffy_cloud"), width=30.0, anchor="center"),
     # copacii padurii: fiecare copac e un model separat, cu baza in origine (instancing)
-    dict(name="tree_a", src=src("low_poly_trees_free"), height=7.0, anchor="ground",
+    dict(name="tree_a", src=src("low_poly_trees_free"), folder="trees_free", height=7.0, anchor="ground",
          select=["Object_4", "Object_5"]),
-    dict(name="tree_b", src=src("low_poly_trees_free"), height=7.0, anchor="ground",
+    dict(name="tree_b", src=src("low_poly_trees_free"), folder="trees_free", height=7.0, anchor="ground",
          select=["Object_7", "Object_8"]),
-    dict(name="tree_c", src=src("low_poly_trees_free"), height=7.0, anchor="ground",
+    dict(name="tree_c", src=src("low_poly_trees_free"), folder="trees_free", height=7.0, anchor="ground",
          select=["Object_10", "Object_11"]),
-    dict(name="tree_d", src=src("tree_low_poly_lowpoly"), height=7.0, anchor="ground",
+    dict(name="tree_d", src=src("tree_low_poly_lowpoly"), folder="trees_lowpoly", height=7.0, anchor="ground",
          select=["Tree 1_Tree"]),
-    dict(name="tree_e", src=src("tree_low_poly_lowpoly"), height=7.0, anchor="ground",
+    dict(name="tree_e", src=src("tree_low_poly_lowpoly"), folder="trees_lowpoly", height=7.0, anchor="ground",
          select=["Tree 2_Tree"]),
     dict(name="fantasy_tree", src=src("stylized_low_poly_fantasy_tree"),
          height=9.0, anchor="ground"),
@@ -219,7 +221,9 @@ def to_gl(v):
 
 def process(cfg):
     name, src = cfg["name"], cfg["src"]
-    out_dir = os.path.join(PROJECT_MODELS, name)
+    # "folder" (optional): several models in the same folder share their texture files,
+    # so the program loads every image only once (texture cache in Model3D)
+    out_dir = os.path.join(PROJECT_MODELS, cfg.get("folder", name))
     os.makedirs(out_dir, exist_ok=True)
 
     clear_scene()

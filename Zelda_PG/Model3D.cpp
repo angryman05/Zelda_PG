@@ -2,6 +2,12 @@
 
 namespace gps {
 
+	// textures shared by ALL the models: two models that use the same image file
+	// (e.g. the trees exported from the same Sketchfab file) get the same OpenGL
+	// texture, so the image is decoded and sent to the GPU only once.
+	// The textures are deleted by the model that loaded them first (loadedTextures)
+	static std::vector<gps::Texture> sharedTextures;
+
 	void Model3D::LoadModel(std::string fileName) {
 
         std::string basePath = fileName.substr(0, fileName.find_last_of('/')) + "/";
@@ -208,12 +214,25 @@ namespace gps {
 				}
 			}
 
+			//already loaded by another model: reuse it (not added to loadedTextures,
+			//so it is not deleted twice)
+			for (size_t i = 0; i < sharedTextures.size(); i++) {
+
+				if (sharedTextures[i].path == path) {
+
+					gps::Texture reused = sharedTextures[i];
+					reused.type = type;
+					return reused;
+				}
+			}
+
 			gps::Texture currentTexture;
 			currentTexture.id = ReadTextureFromFile(path.c_str());
 			currentTexture.type = std::string(type);
 			currentTexture.path = path;
 
 			loadedTextures.push_back(currentTexture);
+			sharedTextures.push_back(currentTexture);
 
 			return currentTexture;
 		}
@@ -223,6 +242,10 @@ namespace gps {
 
 		int x, y, n;
 		int force_channels = 4;
+		// OpenGL expects the first row of the image at the bottom (texture coordinate
+		// v = 0), image files store it at the top: stb_image flips the rows while it
+		// decodes the file (faster than swapping them byte by byte afterwards)
+		stbi_set_flip_vertically_on_load(true);
 		unsigned char* image_data = stbi_load(file_name, &x, &y, &n, force_channels);
 
 		if (!image_data) {
@@ -234,27 +257,6 @@ namespace gps {
 			fprintf(
 				stderr, "WARNING: texture %s is not power-of-2 dimensions\n", file_name
 			);
-		}
-
-		int width_in_bytes = x * 4;
-		unsigned char *top = NULL;
-		unsigned char *bottom = NULL;
-		unsigned char temp = 0;
-		int half_height = y / 2;
-
-		for (int row = 0; row < half_height; row++) {
-
-			top = image_data + row * width_in_bytes;
-			bottom = image_data + (y - row - 1) * width_in_bytes;
-
-			for (int col = 0; col < width_in_bytes; col++) {
-
-				temp = *top;
-				*top = *bottom;
-				*bottom = temp;
-				top++;
-				bottom++;
-			}
 		}
 
 		GLuint textureID;
@@ -271,6 +273,9 @@ namespace gps {
 			GL_UNSIGNED_BYTE,
 			image_data
 		);
+		// the pixels are now in the video memory: the copy in RAM is no longer needed
+		// (a 2048 x 2048 RGBA image is 16 MB)
+		stbi_image_free(image_data);
 		glGenerateMipmap(GL_TEXTURE_2D);
 
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);

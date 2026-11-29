@@ -27,6 +27,7 @@ uniform int  pointLightEnabled[NR_POINT_LIGHTS];
 uniform float constant;
 uniform float linear;
 uniform float quadratic;
+const float LIGHT_CUTOFF = 35.0f;   //meters, see the point light loop in main()
 
 //------------------------------------------------------------
 // Material
@@ -232,11 +233,17 @@ void main()
 		if (pointLightEnabled[i] == 0)
 			continue;
 
+		//compute distance to light
+		float dist = length(pointLightPosEye[i] - fPosEye.xyz);
+		//optimization: beyond LIGHT_CUTOFF the attenuation 1 / (1 + 0.14 d + 0.07 d^2)
+		//is about 1% - invisible - so the lighting of that lamp is not computed at all.
+		//Most fragments are near 1 - 3 of the 13 lights
+		if (dist > LIGHT_CUTOFF)
+			continue;
+
 		//light direction is different for every fragment
 		vec3 lightDirN = normalize(pointLightPosEye[i] - fPosEye.xyz);
 
-		//compute distance to light
-		float dist = length(pointLightPosEye[i] - fPosEye.xyz);
 		//compute attenuation
 		float att = 1.0f / (constant + linear * dist + quadratic * (dist * dist));
 

@@ -26,8 +26,8 @@ Modelele externe sunt descărcate de pe Sketchfab (glTF), importate în Blender 
 | Reiuji Utsuho (Touhou Project) | `reiuji_utsuho__touhou_project` | `models/utsuho/` | chained_tan | https://sketchfab.com/3d-models/reiuji-utsuho-touhou-project-c58933fabec54ebab767f2acf8556e75 | CC-BY-4.0 |
 | Water waves | `water_waves` | `models/water/` | UJWAL | https://sketchfab.com/3d-models/water-waves-142c2596d1944cd0bf4fc1f490c4c248 | CC-BY-4.0 |
 | Fluffy Cloud | `fluffy_cloud` | `models/cloud/` | Loïc Norgeot | https://sketchfab.com/3d-models/fluffy-cloud-2c887a28840f47cfae6b5dee0d11b842 | CC-BY-4.0 |
-| Low Poly Trees Free | `low_poly_trees_free` | `models/tree_a/`, `tree_b/`, `tree_c/` | Nicholas-3D | https://sketchfab.com/3d-models/low-poly-trees-free-6a2952e0ebdd41fa93cefda6ae0a4102 | CC-BY-4.0 |
-| Tree low poly lowpoly | `tree_low_poly_lowpoly` | `models/tree_d/`, `tree_e/` | 00amza | https://sketchfab.com/3d-models/tree-low-poly-lowpoly-73201f05280d48dcb10ed4ca362d69f8 | CC-BY-4.0 |
+| Low Poly Trees Free | `low_poly_trees_free` | `models/trees_free/` (tree_a, tree_b, tree_c) | Nicholas-3D | https://sketchfab.com/3d-models/low-poly-trees-free-6a2952e0ebdd41fa93cefda6ae0a4102 | CC-BY-4.0 |
+| Tree low poly lowpoly | `tree_low_poly_lowpoly` | `models/trees_lowpoly/` (tree_d, tree_e) | 00amza | https://sketchfab.com/3d-models/tree-low-poly-lowpoly-73201f05280d48dcb10ed4ca362d69f8 | CC-BY-4.0 |
 | Stylized Low Poly Fantasy Tree | `stylized_low_poly_fantasy_tree` | `models/fantasy_tree/` | Varvara | https://sketchfab.com/3d-models/stylized-low-poly-fantasy-tree-7e79cd8f8a794481b0924cda2db50204 | CC-BY-4.0 |
 | Potion Stall - Legend of Zelda | `potion_stall_-_legend_of_zelda` | `models/potion_stall/` | Citron Legacy | https://sketchfab.com/3d-models/potion-stall-legend-of-zelda-1f5516c73928421cbc0ba1d7e1ff24d6 | CC-BY-4.0 |
 | Low poly Market Stall 1 | `low_poly_market_stall_1` | `models/stall_1/` | assetfactory | https://sketchfab.com/3d-models/low-poly-market-stall-1-8993a3ecf3d54e608eaa61b233893584 | Sketchfab Standard |
@@ -41,7 +41,7 @@ Modelele externe sunt descărcate de pe Sketchfab (glTF), importate în Blender 
 - Water waves: animația (shape keys) nu se păstrează în OBJ; din cele 4 planuri suprapuse se folosește doar cel mare, aplatizat și animat în vertex shader, tăiat la un cerc în fragment shader.
 - Makar: fără diorama de apă din model (cilindru, valuri, spumă, o piatră); stă pe lacul din scenă.
 - Fluffy Cloud: e făcut din 3 × 225 de felii semitransparente; se desenează cu blending.
-- Low Poly Trees Free / Tree low poly: fiecare copac din fișier e exportat ca model separat, cu baza în origine (pentru instancing).
+- Low Poly Trees Free / Tree low poly: fiecare copac din fișier e exportat ca model separat, cu baza în origine (pentru instancing); copacii din același fișier stau în același folder și folosesc aceleași texturi.
 - Market Stall 1 / 3: fără cutia invizibilă de coliziune („COLLIDER”) din model.
 - Licența Sketchfab Standard (tarabele 1 și 3) permite folosirea în proiecte, dar nu redistribuirea modelului ca fișier de sine stătător (vezi https://sketchfab.com/licenses); nu necesită credit, autorul e trecut aici din politețe.
 
