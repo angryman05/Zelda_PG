@@ -30,3 +30,7 @@ Zelda_PG/models/*
 !Zelda_PG/models/kakariko/
 !Zelda_PG/models/mountains/
 !Zelda_PG/models/lake/
+
+# background music: the mp3 files are copyrighted, only the folder (with its README) is in git
+Zelda_PG/music/*
+!Zelda_PG/music/README.md
