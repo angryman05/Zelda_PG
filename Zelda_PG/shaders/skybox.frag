@@ -10,6 +10,7 @@ uniform int isNight;
 uniform int fogEnabled;
 uniform vec3 fogColor;    // the same as in basic.frag
 uniform float fogDensity;
+uniform float skyDim;     // 0 = clear sky, > 0 = darker sky while it rains
 
 // pseudo-random number in [0,1) for a 3D cell - used for the stars
 float hash(vec3 p)
@@ -70,6 +71,9 @@ void main()
 		float thick = clamp((fogDensity - 0.0055f) / 0.03f, 0.0f, 1.0f);
 		color = mix(color, fogColor, max(0.9f * haze, thick));
 	}
+
+	// rain: the sky is covered by clouds, so it is darker
+	color *= 1.0f - skyDim;
 
 	fColor = vec4(min(color, 1.0f), 1.0f);
 }

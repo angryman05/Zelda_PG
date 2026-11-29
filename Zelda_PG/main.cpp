@@ -34,6 +34,7 @@
 #include "Forest.hpp"
 #include "CameraTour.hpp"
 #include "TextRenderer.hpp"
+#include "Rain.hpp"
 
 #include <iostream>
 #include <fstream>
@@ -411,6 +412,21 @@ glm::vec3 naviReturnFrom;
 gps::TextRenderer textRenderer;
 bool helpVisible = false;              // Tab
 
+// ---------------- rain (R) ----------------
+// computed on the GPU (Rain.hpp, rain.vert): one instanced draw call for all the drops
+gps::Rain rain;
+gps::Shader rainShader;
+bool rainEnabled = false;
+float rainAmount = 0.0f;       // 0 .. 1, follows rainEnabled slowly (the rain fades in / out)
+const int RAIN_DROPS = 20000;
+const float RAIN_BOX_SIZE = 50.0f;     // the drops fill a 50 x 30 x 50 m box around the camera
+const float RAIN_BOX_HEIGHT = 30.0f;
+const float RAIN_FALL_SPEED = 9.0f;    // m/s, about the speed of real raindrops
+
+// ---------------- borderless fullscreen (F11) ----------------
+bool fullscreen = false;
+int windowedX, windowedY, windowedWidth, windowedHeight;   // to restore the window
+
 GLenum glCheckError_(const char *file, int line) {
 	GLenum errorCode;
 	while ((errorCode = glGetError()) != GL_NO_ERROR)
@@ -443,11 +459,13 @@ void updateProjection() {
 	glUniformMatrix4fv(glGetUniformLocation(lightShader.shaderProgram, "projection"), 1, GL_FALSE, glm::value_ptr(projection));
 }
 
+// registered as the FRAMEBUFFER size callback: width and height are already in pixels
+// (on HiDPI displays the framebuffer can be bigger than the window, and the viewport is
+// measured in framebuffer pixels). It is also called when F11 changes the window
 void windowResizeCallback(GLFWwindow* window, int width, int height) {
 	fprintf(stdout, "window resized to width: %d , and height: %d\n", width, height);
-	// on HiDPI displays the framebuffer can be bigger than the window,
-	// and the viewport is measured in framebuffer pixels
-	glfwGetFramebufferSize(window, &retina_width, &retina_height);
+	retina_width = width;
+	retina_height = height;
 	glViewport(0, 0, retina_width, retina_height);
 	updateProjection();
 }
@@ -496,6 +514,42 @@ void stopTour() {
 	naviReturnFrom = naviPos;
 	naviReturnBlend = 0.0f;
 	std::cout << "Tour stopped" << std::endl;
+}
+
+// F11: borderless fullscreen - a window without title bar and borders, exactly as big as
+// the monitor it is on (not the exclusive fullscreen mode: switching is instant and other
+// windows can still be shown on top). The resize callback updates the viewport and the
+// projection, like for any resize
+void toggleFullscreen() {
+	if (!fullscreen) {
+		glfwGetWindowPos(glWindow, &windowedX, &windowedY);
+		glfwGetWindowSize(glWindow, &windowedWidth, &windowedHeight);
+
+		// the monitor that contains the center of the window (there can be several)
+		int count;
+		GLFWmonitor** monitors = glfwGetMonitors(&count);
+		GLFWmonitor* target = glfwGetPrimaryMonitor();
+		int cx = windowedX + windowedWidth / 2, cy = windowedY + windowedHeight / 2;
+		for (int i = 0; i < count; i++) {
+			int mx, my;
+			glfwGetMonitorPos(monitors[i], &mx, &my);
+			const GLFWvidmode* m = glfwGetVideoMode(monitors[i]);
+			if (cx >= mx && cx < mx + m->width && cy >= my && cy < my + m->height)
+				target = monitors[i];
+		}
+
+		int mx, my;
+		glfwGetMonitorPos(target, &mx, &my);
+		const GLFWvidmode* mode = glfwGetVideoMode(target);
+		glfwSetWindowAttrib(glWindow, GLFW_DECORATED, GLFW_FALSE);
+		glfwSetWindowMonitor(glWindow, NULL, mx, my, mode->width, mode->height, GLFW_DONT_CARE);
+	}
+	else {
+		glfwSetWindowAttrib(glWindow, GLFW_DECORATED, GLFW_TRUE);
+		glfwSetWindowMonitor(glWindow, NULL, windowedX, windowedY, windowedWidth, windowedHeight, GLFW_DONT_CARE);
+	}
+	fullscreen = !fullscreen;
+	firstMouse = true;           // the cursor jumps: avoid a sudden turn of the camera
 }
 
 void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int mode) {
@@ -563,6 +617,13 @@ void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int
 		case GLFW_KEY_G:
 			tourSideView = !tourSideView;
 			std::cout << (tourSideView ? "Tour camera: side view" : "Tour camera: Navi's point of view") << std::endl;
+			break;
+		case GLFW_KEY_R:
+			rainEnabled = !rainEnabled;
+			std::cout << "Rain " << (rainEnabled ? "ON" : "OFF") << std::endl;
+			break;
+		case GLFW_KEY_F11:
+			toggleFullscreen();
 			break;
 		case GLFW_KEY_TAB:
 			helpVisible = !helpVisible;
@@ -709,7 +770,7 @@ bool initOpenGLWindow()
 		return false;
 	}
 
-	glfwSetWindowSizeCallback(glWindow, windowResizeCallback);
+	glfwSetFramebufferSizeCallback(glWindow, windowResizeCallback);
 	glfwSetKeyCallback(glWindow, keyboardCallback);
 	glfwSetCursorPosCallback(glWindow, mouseCallback);
 	glfwSetInputMode(glWindow, GLFW_CURSOR, GLFW_CURSOR_DISABLED);   // mouse controls the camera
@@ -810,6 +871,7 @@ void initModels() {
 
 	mySkyBox.Load();
 	textRenderer.Init();
+	rain.Init();
 
 	// the selectable objects and their start transformations.
 	// The windmill is turned so that its blade axis points towards WINDMILL_FACE_DIR:
@@ -891,6 +953,7 @@ void initShaders() {
 	depthMapShader.loadShader("shaders/depthMap.vert", "shaders/depthMap.frag");
 	skyboxShader.loadShader("shaders/skybox.vert", "shaders/skybox.frag");
 	textShader.loadShader("shaders/text.vert", "shaders/text.frag");
+	rainShader.loadShader("shaders/rain.vert", "shaders/rain.frag");
 }
 
 // lab 9: framebuffer object with a depth texture attached - the first pass
@@ -1071,6 +1134,10 @@ void updateAnimations() {
 	pinwheelAngle += windSpeed * 5.0f * deltaTime;
 	// the clouds drift with the wind too (slowly: they are far away)
 	cloudDrift += windSpeed * 1.2f * deltaTime;
+	// the rain comes and goes in ~2 seconds instead of switching on / off at once
+	float rainTarget = rainEnabled ? 1.0f : 0.0f;
+	float rainStep = 0.5f * deltaTime;
+	rainAmount += glm::clamp(rainTarget - rainAmount, -rainStep, rainStep);
 
 	// lanterns: the intensity is a sum of sines with "unrelated" frequencies and a
 	// different phase per lantern, so the flicker looks irregular and the two
@@ -1238,9 +1305,18 @@ void renderScene() {
 	else
 		view = myCamera.getViewMatrix();
 
+	// the weather: while it rains the sun (or moon) is covered by clouds - its light is
+	// weaker - and the air is full of water: the fog is thicker and grey (the same
+	// brightness, without the color of the sunset)
+	glm::vec3 sceneLightColor = lightColor * (1.0f - 0.45f * rainAmount);
+	float sceneFogDensity = fogDensity * (1.0f + 0.8f * rainAmount);
+	float fogGrey = (fogColor.r + fogColor.g + fogColor.b) / 3.0f;
+	glm::vec3 sceneFogColor = glm::mix(fogColor, glm::vec3(fogGrey), 0.6f * rainAmount);
+
 	myCustomShader.useShaderProgram();
 	GLuint prog = myCustomShader.shaderProgram;
 	glUniformMatrix4fv(glGetUniformLocation(prog, "view"), 1, GL_FALSE, glm::value_ptr(view));
+	glUniform3fv(glGetUniformLocation(prog, "lightColor"), 1, glm::value_ptr(sceneLightColor));
 	glUniformMatrix4fv(glGetUniformLocation(prog, "lightSpaceTrMatrix"), 1, GL_FALSE, glm::value_ptr(lightSpaceTrMatrix));
 
 	// the lights are sent in eye space
@@ -1262,8 +1338,8 @@ void renderScene() {
 	glUniform1i(glGetUniformLocation(prog, "shadowsEnabled"), shadowsEnabled ? 1 : 0);
 	glUniform1i(glGetUniformLocation(prog, "usePCF"), usePCF ? 1 : 0);
 	glUniform1i(glGetUniformLocation(prog, "fogEnabled"), fogEnabled ? 1 : 0);
-	glUniform1f(glGetUniformLocation(prog, "fogDensity"), fogDensity);
-	glUniform3fv(glGetUniformLocation(prog, "fogColor"), 1, glm::value_ptr(fogColor));
+	glUniform1f(glGetUniformLocation(prog, "fogDensity"), sceneFogDensity);
+	glUniform3fv(glGetUniformLocation(prog, "fogColor"), 1, glm::value_ptr(sceneFogColor));
 
 	// bind the shadow map
 	glActiveTexture(GL_TEXTURE0 + SHADOW_TEXTURE_UNIT);
@@ -1300,11 +1376,12 @@ void renderScene() {
 	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 	skyboxShader.useShaderProgram();
 	glUniform3fv(glGetUniformLocation(skyboxShader.shaderProgram, "sunDir"), 1, glm::value_ptr(lightDir));
-	glUniform3fv(glGetUniformLocation(skyboxShader.shaderProgram, "sunColor"), 1, glm::value_ptr(lightColor));
+	glUniform3fv(glGetUniformLocation(skyboxShader.shaderProgram, "sunColor"), 1, glm::value_ptr(sceneLightColor));
+	glUniform1f(glGetUniformLocation(skyboxShader.shaderProgram, "skyDim"), 0.4f * rainAmount);
 	glUniform1i(glGetUniformLocation(skyboxShader.shaderProgram, "isNight"), isNight ? 1 : 0);
 	glUniform1i(glGetUniformLocation(skyboxShader.shaderProgram, "fogEnabled"), fogEnabled ? 1 : 0);
-	glUniform3fv(glGetUniformLocation(skyboxShader.shaderProgram, "fogColor"), 1, glm::value_ptr(fogColor));
-	glUniform1f(glGetUniformLocation(skyboxShader.shaderProgram, "fogDensity"), fogDensity);
+	glUniform3fv(glGetUniformLocation(skyboxShader.shaderProgram, "fogColor"), 1, glm::value_ptr(sceneFogColor));
+	glUniform1f(glGetUniformLocation(skyboxShader.shaderProgram, "fogDensity"), sceneFogDensity);
 	mySkyBox.Draw(skyboxShader, view, projection);
 	glPolygonMode(GL_FRONT_AND_BACK, polygonMode);
 
@@ -1418,6 +1495,41 @@ void renderScene() {
 		glBindVertexArray(0);
 	}
 	glEnable(GL_CULL_FACE);
+
+	// ---------- rain (semi-transparent, drawn last) ----------
+	// depth test on (no rain inside the houses), depth write off: the drops are
+	// transparent and must not hide each other or what is drawn after them
+	if (rainAmount > 0.0f) {
+		rainShader.useShaderProgram();
+		GLuint rprog = rainShader.shaderProgram;
+		glm::vec3 camPos = glm::vec3(glm::inverse(view)[3]);
+		// the drops are lit by the (covered) sun / moon, plus some light of the sky
+		glm::vec3 rainColor = 0.5f * sceneLightColor + glm::vec3(0.25f, 0.27f, 0.30f) * (isNight ? 0.4f : 1.0f);
+		glUniformMatrix4fv(glGetUniformLocation(rprog, "view"), 1, GL_FALSE, glm::value_ptr(view));
+		glUniformMatrix4fv(glGetUniformLocation(rprog, "projection"), 1, GL_FALSE, glm::value_ptr(projection));
+		glUniform3fv(glGetUniformLocation(rprog, "cameraPos"), 1, glm::value_ptr(camPos));
+		glUniform1f(glGetUniformLocation(rprog, "time"), (float)glfwGetTime());
+		glUniform1f(glGetUniformLocation(rprog, "windStrength"), windSpeed);
+		glUniform1f(glGetUniformLocation(rprog, "boxSize"), RAIN_BOX_SIZE);
+		glUniform1f(glGetUniformLocation(rprog, "boxHeight"), RAIN_BOX_HEIGHT);
+		glUniform1f(glGetUniformLocation(rprog, "fallSpeed"), RAIN_FALL_SPEED);
+		glUniform3fv(glGetUniformLocation(rprog, "rainColor"), 1, glm::value_ptr(rainColor));
+		glUniform1f(glGetUniformLocation(rprog, "rainOpacity"), rainAmount);
+		glUniform1i(glGetUniformLocation(rprog, "fogEnabled"), fogEnabled ? 1 : 0);
+		glUniform1f(glGetUniformLocation(rprog, "fogDensity"), sceneFogDensity);
+		glUniform3fv(glGetUniformLocation(rprog, "fogColor"), 1, glm::value_ptr(sceneFogColor));
+
+		glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+		glEnable(GL_BLEND);
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		glDepthMask(GL_FALSE);
+		glDisable(GL_CULL_FACE);       // the streaks are flat, seen from both sides
+		rain.Draw(rainShader, RAIN_DROPS);
+		glEnable(GL_CULL_FACE);
+		glDepthMask(GL_TRUE);
+		glDisable(GL_BLEND);
+		glPolygonMode(GL_FRONT_AND_BACK, polygonMode);
+	}
 }
 
 // 2D overlay: captions of the tour, the list of controls (Tab), small hints
@@ -1466,6 +1578,7 @@ void drawOverlay() {
 			"Q / E   Z / X     roteste / scaleaza obiectul selectat\n"
 			"Backspace         reseteaza obiectul selectat\n"
 			"V                 mod eco: ~60 FPS, umbre la fiecare al 2-lea cadru\n"
+			"R                 ploaie      F11  ecran complet (borderless)\n"
 			"Tab               ascunde lista      Esc  iesire";
 		float titleScale = 2.6f * ui, s = 1.6f * ui, pad = 18.0f * ui;
 		float w = textRenderer.TextWidth(help, s), h = textRenderer.TextHeight(help, s) + 40.0f * ui;
@@ -1574,6 +1687,8 @@ int main(int argc, const char * argv[]) {
 		<< "  T                - presentation tour (G - Navi's view / side view)\n"
 		<< "  Tab              - list of controls on screen\n"
 		<< "  V                - eco mode (~60 FPS, shadow map every 2nd frame)\n"
+		<< "  R                - rain on / off\n"
+		<< "  F11              - borderless fullscreen\n"
 		<< "  L                - dusk / night\n"
 		<< "  H                - shadows on / off\n"
 		<< "  P                - PCF (soft shadow edges) on / off\n"
