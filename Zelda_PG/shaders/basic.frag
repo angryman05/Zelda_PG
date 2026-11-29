@@ -177,6 +177,11 @@ void main()
 
 	//interpolated normal must be renormalized
 	vec3 normalEye = normalize(fNormal);
+	//two-sided surfaces (hair, bows, leaves, drawn without culling): when the back of a
+	//triangle is seen, its normal points away from the camera; it is turned around, so the
+	//back side is lit like the front side instead of staying black
+	if (!gl_FrontFacing)
+		normalEye = -normalEye;
 	if (flatShading == 1) {
 		//dFdx / dFdy = how the position changes between neighbouring pixels;
 		//both vectors lie in the triangle's plane, so their cross product is the face normal

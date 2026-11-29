@@ -130,6 +130,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Camera.cpp" />
+    <ClCompile Include="Collision.cpp" />
     <ClCompile Include="CameraTour.cpp" />
     <ClCompile Include="Forest.cpp" />
     <ClCompile Include="main.cpp" />
@@ -158,6 +159,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Camera.hpp" />
+    <ClInclude Include="Collision.hpp" />
     <ClInclude Include="CameraTour.hpp" />
     <ClInclude Include="Forest.hpp" />
     <ClInclude Include="Mesh.hpp" />

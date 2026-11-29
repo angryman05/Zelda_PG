@@ -48,4 +48,15 @@ namespace gps {
         cameraRightDirection = glm::normalize(glm::cross(cameraFrontDirection, cameraUpDirection));
         cameraTarget = cameraPosition + cameraFrontDirection;
     }
+
+    glm::vec3 Camera::getPosition() {
+        return cameraPosition;
+    }
+
+    void Camera::setPosition(glm::vec3 position) {
+        // the target moves together with the position, so the direction stays the same
+        glm::vec3 offset = position - cameraPosition;
+        cameraPosition += offset;
+        cameraTarget += offset;
+    }
 }

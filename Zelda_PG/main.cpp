@@ -35,6 +35,7 @@
 #include "CameraTour.hpp"
 #include "TextRenderer.hpp"
 #include "Rain.hpp"
+#include "Collision.hpp"
 
 #include <iostream>
 #include <fstream>
@@ -441,6 +442,13 @@ const float FLASHLIGHT_OUTER = 24.0f;  // degrees: the light ends here
 // shown on the screen; useful to choose the coordinates of new tour points
 bool cameraInfoVisible = false;
 
+// ---------------- collisions (C) ----------------
+// the camera cannot walk through houses, the fountain, the lanterns, the stalls, the
+// characters, the windmill or the tree trunks (Collision.hpp)
+gps::Collision collision;
+bool collisionsEnabled = true;
+bool showColliders = false;    // F2: draw all the boxes (to show how it works)
+
 // ---------------- borderless fullscreen (F11) ----------------
 bool fullscreen = false;
 int windowedX, windowedY, windowedWidth, windowedHeight;   // to restore the window
@@ -653,6 +661,13 @@ void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int
 			printf("camera: glm::vec3(%.1ff, %.1ff, %.1ff)\n", c.x, c.y, c.z);
 			break;
 		}
+		case GLFW_KEY_C:
+			collisionsEnabled = !collisionsEnabled;
+			std::cout << "Collisions " << (collisionsEnabled ? "ON" : "OFF") << std::endl;
+			break;
+		case GLFW_KEY_F2:
+			showColliders = !showColliders;
+			break;
 		case GLFW_KEY_R:
 			rainEnabled = !rainEnabled;
 			std::cout << "Rain " << (rainEnabled ? "ON" : "OFF") << std::endl;
@@ -738,6 +753,20 @@ void mouseCallback(GLFWwindow* window, double xpos, double ypos) {
 	myCamera.rotate(pitch, yaw);
 }
 
+glm::mat4 getObjectMatrix(const SceneObject& o);   // defined below, with the animations
+
+// boxes of the objects that can be moved with the transformation keys (characters,
+// windmill, stalls): recomputed from their current model matrix
+void updateDynamicColliders() {
+	std::vector<gps::AABB> boxes;
+	for (const SceneObject& o : sceneObjects) {
+		if (!o.model->IsLoaded())
+			continue;
+		boxes.push_back(gps::Collision::Transform(o.model->getMinBounds(), o.model->getMaxBounds(), getObjectMatrix(o)));
+	}
+	collision.SetDynamic(boxes);
+}
+
 void processMovement()
 {
 	// the tour controls the camera and nothing can be transformed meanwhile
@@ -768,6 +797,7 @@ void processMovement()
 		o.scale = glm::clamp(o.scale, 0.2f, 5.0f);
 	}
 
+	glm::vec3 before = myCamera.getPosition();
 	float speed = (pressedKeys[GLFW_KEY_LEFT_SHIFT] ? cameraFastSpeed : cameraSpeed) * deltaTime;
 	if (pressedKeys[GLFW_KEY_W]) myCamera.move(gps::MOVE_FORWARD, speed);
 	if (pressedKeys[GLFW_KEY_S]) myCamera.move(gps::MOVE_BACKWARD, speed);
@@ -775,6 +805,13 @@ void processMovement()
 	if (pressedKeys[GLFW_KEY_D]) myCamera.move(gps::MOVE_RIGHT, speed);
 	if (pressedKeys[GLFW_KEY_SPACE]) myCamera.move(gps::MOVE_UP, speed);
 	if (pressedKeys[GLFW_KEY_LEFT_CONTROL]) myCamera.move(gps::MOVE_DOWN, speed);
+
+	// collisions: the camera moved freely above; if the new position is inside an
+	// obstacle, it is replaced by the closest allowed one (sliding along the wall)
+	if (collisionsEnabled) {
+		updateDynamicColliders();
+		myCamera.setPosition(collision.Resolve(before, myCamera.getPosition()));
+	}
 }
 
 bool initOpenGLWindow()
@@ -898,6 +935,21 @@ void initModels() {
 	for (int t = 0; t < NR_TREE_TYPES; t++)
 		treeModels[t].SetupInstancing(forest.matrices[t]);
 	// one single instance: drawn the same way as the forest, so it sways in the wind too
+	// collisions: the boxes of the village (houses, fountain, tower, gate, lanterns,
+	// boulders, terrace) and one thin box around the trunk of every tree
+	int villageBoxes = collision.LoadFromFile("models/kakariko/kakariko_colliders.txt");
+	for (int t = 0; t < NR_TREE_TYPES; t++) {
+		for (const glm::mat4& m : forest.matrices[t]) {
+			glm::vec3 base = glm::vec3(m[3]);             // translation = where the tree stands
+			float s = glm::length(glm::vec3(m[0]));      // uniform scale of the tree
+			collision.AddStatic({ base - glm::vec3(0.35f * s, 0.0f, 0.35f * s),
+			                      base + glm::vec3(0.35f * s, 3.0f * s, 0.35f * s) });
+		}
+	}
+	collision.AddStatic({ FANTASY_TREE_POSITION - glm::vec3(1.5f, 0.0f, 1.5f),
+	                      FANTASY_TREE_POSITION + glm::vec3(1.5f, 5.0f, 1.5f) });
+	std::cout << "Collisions: " << villageBoxes << " village boxes + " << forest.Count() + 1 << " tree trunks" << std::endl;
+
 	glm::mat4 fantasyMatrix = glm::translate(glm::mat4(1.0f), FANTASY_TREE_POSITION);
 	fantasyMatrix = glm::rotate(fantasyMatrix, glm::radians(90.0f), glm::vec3(0.0f, 1.0f, 0.0f));
 	fantasyMatrix = glm::scale(fantasyMatrix, glm::vec3(FANTASY_TREE_SCALE));
@@ -1267,6 +1319,13 @@ void drawObjects(gps::Shader shader, bool depthPass) {
 		pinwheelBlades.Draw(shader);
 	}
 
+	// the models from Sketchfab are made to be drawn from both sides (their glTF materials
+	// are "doubleSided"): hair strands, bows, wings, sails are single planes. With back-face
+	// culling their back side would disappear (e.g. Utsuho's bow and hair seen from the
+	// front), so culling is off for all of them; it stays on for the closed objects
+	// generated by the scripts (village, mountains), where it is a correct optimization
+	glDisable(GL_CULL_FACE);
+
 	// windmill: the body + the blades rotated around their own pivot.
 	// Read from right to left: move the pivot to the origin, rotate around the
 	// axis, move the pivot back, then place it like the body of the windmill.
@@ -1302,6 +1361,7 @@ void drawObjects(gps::Shader shader, bool depthPass) {
 		sendModel(m);
 		sceneObjects[i].model->Draw(shader);
 	}
+	glEnable(GL_CULL_FACE);
 
 	// the stones and the muddy edge around the lake (the water itself is drawn only
 	// in the final pass, see renderScene)
@@ -1543,6 +1603,23 @@ void renderScene() {
 	// ---------- bounding box of the selected object (yellow lines) ----------
 	// the unit cube is scaled / moved to the model's min-max corners (object space),
 	// then gets the object's own model matrix -> it turns and scales with the object
+	// F2: all the collision boxes, red = fixed (village, trees), orange = movable objects
+	if (showColliders) {
+		updateDynamicColliders();
+		glBindVertexArray(boundsVAO);
+		for (int list = 0; list < 2; list++) {
+			const std::vector<gps::AABB>& boxes = (list == 0) ? collision.StaticBoxes() : collision.DynamicBoxes();
+			glm::vec3 color = (list == 0) ? glm::vec3(1.0f, 0.15f, 0.1f) : glm::vec3(1.0f, 0.6f, 0.1f);
+			glUniform3fv(glGetUniformLocation(lprog, "cubeColor"), 1, glm::value_ptr(color));
+			for (const gps::AABB& b : boxes) {
+				glm::mat4 m = glm::translate(glm::mat4(1.0f), b.min) * glm::scale(glm::mat4(1.0f), b.max - b.min);
+				glUniformMatrix4fv(glGetUniformLocation(lprog, "model"), 1, GL_FALSE, glm::value_ptr(m));
+				glDrawArrays(GL_LINES, 0, 24);
+			}
+		}
+		glBindVertexArray(0);
+	}
+
 	if (selectedObject >= 0 && tourPhase == TOUR_OFF && sceneObjects[selectedObject].model->IsLoaded()) {
 		const SceneObject& o = sceneObjects[selectedObject];
 		glm::vec3 mn = o.model->getMinBounds(), mx = o.model->getMaxBounds();
@@ -1654,6 +1731,7 @@ void drawOverlay() {
 			"R                 ploaie      K  fulger (cand ploua)\n"
 			"J                 lanterna (lumina spot)\n"
 			"I                 pozitia camerei      F11  ecran complet (borderless)\n"
+			"C                 coliziuni      F2  arata cutiile de coliziune\n"
 			"Tab               ascunde lista      Esc  iesire";
 		float titleScale = 2.6f * ui, s = 1.6f * ui, pad = 18.0f * ui;
 		float w = textRenderer.TextWidth(help, s), h = textRenderer.TextHeight(help, s) + 40.0f * ui;
@@ -1767,6 +1845,7 @@ int main(int argc, const char * argv[]) {
 		<< "  J                - flashlight (spot light)\n"
 		<< "  K                - lightning (while it rains)\n"
 		<< "  I                - camera position on screen (and in the console)\n"
+		<< "  C                - collisions on / off (F2 shows the boxes)\n"
 		<< "  L                - dusk / night\n"
 		<< "  H                - shadows on / off\n"
 		<< "  P                - PCF (soft shadow edges) on / off\n"

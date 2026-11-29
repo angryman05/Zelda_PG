@@ -21,6 +21,10 @@ namespace gps {
         //yaw - camera rotation around the y axis
         //pitch - camera rotation around the x axis
         void rotate(float pitch, float yaw);
+        // position of the camera, and moving it to a given point without changing where it
+        // looks (used by the collisions: a move that enters a wall is replaced by a shorter one)
+        glm::vec3 getPosition();
+        void setPosition(glm::vec3 position);
         
     private:
         glm::vec3 cameraPosition;

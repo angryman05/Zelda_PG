@@ -10,6 +10,7 @@
 #   kakariko_glow.obj / .mtl     - sticla felinarelor (se deseneaza emisiv, fara iluminare)
 #   pinwheel_blades.obj / .mtl   - palele unei morisci mici (pivot in origine, se instantiaza din C++)
 #   *.png                        - texturi generate procedural (diffuse + specular), 512x512 / 128x128
+#   kakariko_colliders.txt       - AABB-urile pentru coliziuni, o cutie pe linie (citite din C++)
 #   kakariko_info.json / .txt    - pozitii (GL) pentru moara, felinare (lumini), morisci, camera de start,
 #                                  zona libera pentru padure si AABB-uri pentru coliziuni
 # In Blender, scena se construieste si vizual, in colectia "Kakariko".
@@ -962,6 +963,11 @@ def main():
     )
     with open(os.path.join(OUT_DIR, "kakariko_info.json"), "w") as f:
         json.dump(info, f, indent=2)
+    # aceleasi AABB-uri intr-un format simplu, citit din C++ cu ifstream (fara parser JSON):
+    # o cutie pe linie: nume minX minY minZ maxX maxY maxZ (coordonate OpenGL, metri)
+    with open(os.path.join(OUT_DIR, "kakariko_colliders.txt"), "w") as f:
+        for c in info["colliders"]:
+            f.write(f"{c['name']} {' '.join(str(v) for v in c['min'])} {' '.join(str(v) for v in c['max'])}\n")
 
     cpp = ["// ---- generat de generate_kakariko.py (coordonate OpenGL) ----",
            f"const glm::vec3 WINDMILL_POSITION({wm[0]:.2f}f, {wm[1]:.2f}f, {wm[2]:.2f}f);",
