@@ -43,18 +43,6 @@
 #include <vector>
 #include <string>
 #include <algorithm>
-#include <thread>
-#include <chrono>
-
-#if defined (_WIN32)
-	// only these two functions of the Windows multimedia library (winmm) are needed, for
-	// the precision of sleep (see main and limitFrameRate). They are declared here instead
-	// of including windows.h, which defines macros such as DrawText -> DrawTextW that
-	// would rename our own functions
-	extern "C" __declspec(dllimport) unsigned int __stdcall timeBeginPeriod(unsigned int uPeriod);
-	extern "C" __declspec(dllimport) unsigned int __stdcall timeEndPeriod(unsigned int uPeriod);
-	#pragma comment(lib, "winmm.lib")
-#endif
 
 int glWindowWidth = 1280;
 int glWindowHeight = 720;
@@ -76,20 +64,6 @@ GLuint depthMapTexture;
 // (ambient, diffuse, specular), so unit 3 is never overwritten
 const int SHADOW_TEXTURE_UNIT = 3;
 bool shadowsEnabled = true;    // H
-
-// ---------------- eco mode (V) ----------------
-// the monitor of the laptop refreshes 165 times per second and vsync renders a frame
-// for every refresh, much more than needed. In eco mode:
-//  - at most 60 frames per second: after each frame the program sleeps until the time
-//    of the next one (limitFrameRate), so the GPU waits instead of drawing frames
-//    that bring nothing new
-//  - the shadow map is rendered only every 2nd frame: the shadows move slowly (wind,
-//    windmill), 30 updates per second are enough
-bool ecoMode = true;
-const double ECO_FRAME_TIME = 1.0 / 60.0;
-double nextFrameDeadline = 0.0;
-long long frameCounter = 0;
-bool shadowMapDirty = true;    // force a shadow map update (first frame, dusk / night)
 bool usePCF = true;            // P
 
 // ---------------- lights ----------------
@@ -342,70 +316,33 @@ gps::Shader skyboxShader;          // skybox.vert/.frag   - procedural sky
 gps::Shader textShader;            // text.vert/.frag     - 2D text and panels
 
 // ---------------- presentation tour (T) ----------------
-// Navi flies along a Catmull-Rom spline (CameraTour): through the forest, in through
-// the gate, along the lanterns, over the square, past the windmill and the big tree,
-// and stops next to Link. The camera follows her: from her point of view, or from
-// the side (G). At the end the camera moves out to show Link and Navi flies a full
-// circle around him; then the free camera is back.
+// Navi drops from the sky above the road, flies in through the gate, between the
+// lanterns, around the fountain, up to the terrace and stops in front of the windmill.
+// The camera follows her from the side; at the end it turns to the windmill for a
+// few seconds, then the free camera is back.
 gps::CameraTour naviTour;
 const std::vector<glm::vec3> TOUR_POINTS = {
-	glm::vec3(-62.0f, 4.0f, 30.0f),    //  0 in the forest, west of the village
-	glm::vec3(-50.0f, 3.0f, 45.0f),    //  1
-	glm::vec3(-30.0f, 3.0f, 60.0f),    //  2
-	glm::vec3(-10.0f, 3.0f, 66.0f),    //  3
-	glm::vec3(  0.0f, 3.0f, 58.0f),    //  4 the road to the gate (no trees there)
-	glm::vec3(  0.0f, 3.0f, 46.0f),    //  5
-	glm::vec3(  0.0f, 2.5f, 38.0f),    //  6 under the gate beam (3.9 m)
-	glm::vec3( -0.5f, 2.6f, 28.0f),    //  7 between the lanterns (heads at x = +-1.75)
-	glm::vec3(  0.0f, 3.0f, 16.0f),    //  8
-	glm::vec3(  5.0f, 5.0f, 5.0f),     //  9 the square, above the fountain (3.6 m) and the stalls (3.2 m)
-	glm::vec3(  8.0f, 5.5f, -4.0f),    // 10
-	glm::vec3(  3.0f, 5.5f, -12.0f),   // 11 up the stairs to the terrace
-	glm::vec3( 10.0f, 7.0f, -20.0f),   // 12 in front of the windmill
-	glm::vec3(  8.0f, 12.0f, -32.0f),  // 13 over the terrace: above the crown of the fantasy tree (11 m)
-	glm::vec3( -8.0f, 12.0f, -30.0f),  // 14 next to the big tree (its crown is 5 m away)
-	glm::vec3( -4.0f, 5.5f, -8.0f),    // 15 back over the terrace wall
-	glm::vec3( -6.0f, 4.5f, 2.0f),     // 16 next to the potion stall
-	glm::vec3( -2.0f, 2.8f, 6.5f),     // 17
-	glm::vec3(  1.9f, 1.9f, 3.8f),     // 18 next to Link
+	glm::vec3(  0.0f, 30.0f, 62.0f),   // 0 high in the sky, above the road to the gate
+	glm::vec3(  0.0f, 3.5f, 50.0f),    // 1 down on the road (no trees there)
+	glm::vec3(  0.0f, 2.5f, 38.0f),    // 2 under the gate beam (3.9 m)
+	glm::vec3( -0.5f, 2.6f, 28.0f),    // 3 between the lanterns (heads at x = +-1.75)
+	glm::vec3(  0.0f, 3.0f, 16.0f),    // 4 towards the square
+	glm::vec3( -4.0f, 4.5f, 6.0f),     // 5 around the fountain (3.6 m), on its west side,
+	glm::vec3( -6.0f, 4.5f, 0.0f),     // 6 above the stalls (3.2 m)
+	glm::vec3( -4.0f, 5.5f, -8.0f),    // 7 over the terrace wall
+	glm::vec3(  3.0f, 5.5f, -12.0f),   // 8 on the terrace
+	glm::vec3( 10.0f, 7.0f, -20.0f),   // 9 in front of the windmill
 };
-// a caption appears when Navi passes its control point (point = -1: at the final circle)
-struct Caption {
-	int point;
-	const char* title;
-	const char* text;
-};
-const Caption TOUR_CAPTIONS[] = {
-	{  0, "Padure procedurala", "~400 copaci, plasati cu seed pe o grila cu jitter\ninstancing: un singur draw call pentru fiecare tip de copac" },
-	{  2, "Frunze cu alpha test si vant", "pixelii transparenti sunt aruncati (discard), si in harta de umbre\ncopacii se leagana in vertex shader (+ / -)" },
-	{  4, "Cer procedural, munti si ceata", "cerul e calculat in shader, muntii sunt generati din script\nceata exponentiala: F, densitatea cu 5 / 6" },
-	{  6, "Felinare - 12 lumini punctiforme", "Blinn-Phong cu atenuare, intensitate care palpaie" },
-	{  7, "Morisci - animatia componentelor", "palele se rotesc cu viteza data de vant" },
-	{  9, "Umbre - shadow mapping", "harta de adancime 4096 x 4096 vazuta din soare\nbias dupa unghi + PCF 3 x 3 pentru margini netede" },
-	{ 11, "Moara de vant", "palele se rotesc in jurul pivotului lor (translate - rotate - translate)" },
-	{ 12, "Copacul fantasy", "in mijlocul platoului, langa rascrucea drumurilor\nse leagana in vant ca toata padurea (instancing, o singura instanta)" },
-	{ 13, "Arborele cel mare", "frunzele decupate cu alpha dau si umbra cu forma frunzelor" },
-	{ 15, "Navi - lumina punctiforma mobila", "traseu Catmull-Rom parcurs cu viteza constanta\nG: camera din perspectiva lui Navi / din lateral" },
-	{ -1, "Link", "model de pe Sketchfab (CC-BY), importat prin Blender" },
-};
-const int NR_CAPTIONS = sizeof(TOUR_CAPTIONS) / sizeof(TOUR_CAPTIONS[0]);
-const float CAPTION_DURATION = 7.0f;
 
-enum TourPhase { TOUR_OFF, TOUR_FLY, TOUR_EXIT, TOUR_ORBIT };
+enum TourPhase { TOUR_OFF, TOUR_FLY, TOUR_END };
 TourPhase tourPhase = TOUR_OFF;
 const float TOUR_SPEED = 5.0f;         // Navi's speed on the path, m/s
-const float EXIT_DURATION = 2.5f;      // camera leaves Navi's point of view
-const float ORBIT_DURATION = 8.0f;     // Navi's circle around Link
+const float END_DURATION = 5.0f;       // how long the camera looks at the windmill at the end
 float tourTime = 0.0f;                 // seconds since the tour started
 float phaseTime = 0.0f;                // seconds since the current phase started
 float tourDistance = 0.0f;             // meters travelled on the path
-bool tourSideView = false;             // G: third person, from the side
 glm::vec3 tourCamPos, tourCamTarget;   // the camera of the tour (smoothed)
-glm::vec3 naviForward(0.0f, 0.0f, -1.0f);
-glm::vec3 naviTourEnd;
-float orbitStartAngle = 0.0f;
-int captionIndex = -1;
-float captionStart = 0.0f;
+glm::vec3 naviForward(0.0f, 0.0f, -1.0f);   // horizontal direction of flight (smoothed)
 // after the tour Navi flies back to her usual path in 2 s instead of jumping there
 float naviReturnBlend = 1.0f;
 glm::vec3 naviReturnFrom;
@@ -528,11 +465,12 @@ void setTimeOfDay() {
 void startTour() {
 	tourPhase = TOUR_FLY;
 	tourTime = phaseTime = tourDistance = 0.0f;
-	captionIndex = -1;
 	naviEnabled = true;
 	pointLightEnabled[NAVI_LIGHT] = true;
-	tourCamPos = naviTour.PositionAt(0.0f);
-	tourCamTarget = naviTour.PositionAt(5.0f);
+	// the camera starts already next to Navi, so it does not fly in from the old position
+	naviForward = glm::vec3(0.0f, 0.0f, -1.0f);       // the road goes towards -Z
+	tourCamPos = naviTour.PositionAt(0.0f) + glm::vec3(2.5f, 0.8f, 1.2f);
+	tourCamTarget = naviTour.PositionAt(0.0f);
 	std::cout << "Tour started (" << (int)naviTour.Length() << " m)" << std::endl;
 }
 
@@ -611,14 +549,9 @@ void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int
 			useBlinn = !useBlinn;
 			std::cout << (useBlinn ? "Blinn-Phong" : "Phong") << std::endl;
 			break;
-		case GLFW_KEY_V:
-			ecoMode = !ecoMode;
-			std::cout << "Eco mode " << (ecoMode ? "ON" : "OFF") << std::endl;
-			break;
 		case GLFW_KEY_L:
 			isNight = !isNight;
 			setTimeOfDay();
-			shadowMapDirty = true;      // the light moved: the old shadow map is wrong
 			std::cout << (isNight ? "Night" : "Dusk") << std::endl;
 			break;
 		case GLFW_KEY_H:
@@ -646,10 +579,6 @@ void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int
 				startTour();
 			else
 				stopTour();
-			break;
-		case GLFW_KEY_G:
-			tourSideView = !tourSideView;
-			std::cout << (tourSideView ? "Tour camera: side view" : "Tour camera: Navi's point of view") << std::endl;
 			break;
 		case GLFW_KEY_J:
 			flashlightEnabled = !flashlightEnabled;
@@ -1147,85 +1076,45 @@ void updateTour() {
 	tourTime += deltaTime;
 	phaseTime += deltaTime;
 	const glm::vec3 up(0.0f, 1.0f, 0.0f);
-	// the end: the camera shows Link from the front, a bit from the side
-	// (his current position: he may have been moved with the transformation keys)
-	const glm::vec3 linkPos = sceneObjects[LINK_OBJECT].position;
-	const glm::vec3 finalCamPos = linkPos + glm::vec3(2.2f, 1.9f, 5.0f);
-	const glm::vec3 finalCamTarget = linkPos + glm::vec3(0.0f, 1.1f, 0.0f);
-	const glm::vec3 orbitCenter = linkPos + glm::vec3(0.0f, 1.9f, 0.0f);
-	const float orbitRadius = 1.3f;
-
 	glm::vec3 desiredPos, desiredTarget;
-	float followRate;                 // how fast the camera catches up (1/s)
 
 	if (tourPhase == TOUR_FLY) {
-		float length = naviTour.Length();
-		tourDistance = glm::min(tourDistance + TOUR_SPEED * deltaTime, length);
+		// constant speed: distance = speed * time
+		tourDistance = glm::min(tourDistance + TOUR_SPEED * deltaTime, naviTour.Length());
 		naviPos = naviTour.PositionAt(tourDistance);
-		// a point 5 m ahead on the path: the direction Navi looks at
-		glm::vec3 ahead = naviTour.PositionAt(tourDistance + 5.0f);
+
+		// direction of flight = towards a point 1 m ahead, only the horizontal part (at
+		// the start she falls straight down and the direction would be undefined).
+		// It turns smoothly at the corners of the path instead of snapping
+		glm::vec3 ahead = naviTour.PositionAt(tourDistance + 1.0f);
 		glm::vec3 flat(ahead.x - naviPos.x, 0.0f, ahead.z - naviPos.z);
 		if (glm::length(flat) > 0.01f)
-			naviForward = glm::normalize(flat);
+			naviForward = glm::normalize(glm::mix(naviForward, glm::normalize(flat), 1.0f - exp(-4.0f * deltaTime)));
 		naviYaw = atan2(naviForward.x, naviForward.z);
 
-		if (!tourSideView) {          // first person: the camera is Navi
-			desiredPos = naviPos;
-			desiredTarget = (glm::length(ahead - naviPos) > 0.5f) ? ahead : naviPos + naviForward;
-			// when she climbs or dives, keep only 30% of the vertical part of the view
-			// direction: otherwise the camera would show only the sky (or the ground)
-			desiredTarget.y = naviPos.y + 0.3f * (desiredTarget.y - naviPos.y);
-			followRate = 10.0f;
-		} else {                      // third person, from the side and a bit behind
-			glm::vec3 side = glm::normalize(glm::cross(naviForward, up));
-			desiredPos = naviPos + side * 2.5f + up * 0.8f - naviForward * 1.2f;
-			desiredTarget = naviPos;
-			followRate = 5.0f;
-		}
+		// the camera: on Navi's right side, a bit above and behind her, looking at her
+		glm::vec3 side = glm::normalize(glm::cross(naviForward, up));
+		desiredPos = naviPos + side * 2.5f + up * 0.8f - naviForward * 1.2f;
+		desiredTarget = naviPos;
 
-		// captions: show the next one when Navi passes its control point
-		while (captionIndex + 1 < NR_CAPTIONS && TOUR_CAPTIONS[captionIndex + 1].point >= 0 &&
-		       naviTour.DistanceAtPoint(TOUR_CAPTIONS[captionIndex + 1].point) <= tourDistance) {
-			captionIndex++;
-			captionStart = tourTime;
-		}
-
-		if (tourDistance >= length) {
-			tourPhase = TOUR_EXIT;
+		if (tourDistance >= naviTour.Length()) {
+			tourPhase = TOUR_END;
 			phaseTime = 0.0f;
-			naviTourEnd = naviPos;
 		}
-	} else if (tourPhase == TOUR_EXIT) {
-		// Navi hovers next to Link while the camera moves out of her point of view
-		naviPos = naviTourEnd + glm::vec3(0.0f, 0.08f * sin(3.0f * tourTime), 0.0f);
-		desiredPos = finalCamPos;
-		desiredTarget = finalCamTarget;
-		followRate = 1.6f;
-		if (phaseTime >= EXIT_DURATION) {
-			tourPhase = TOUR_ORBIT;
-			phaseTime = 0.0f;
-			orbitStartAngle = atan2(naviTourEnd.z - orbitCenter.z, naviTourEnd.x - orbitCenter.x);
-			captionIndex = NR_CAPTIONS - 1;      // the "Link" caption
-			captionStart = tourTime;
-		}
-	} else {                          // TOUR_ORBIT
-		// u - sin(2 pi u) / (2 pi): starts and ends slowly, a full turn in total
-		float u = glm::min(phaseTime / ORBIT_DURATION, 1.0f);
-		float angle = orbitStartAngle + 6.2831853f * (u - sin(6.2831853f * u) / 6.2831853f);
-		naviPos = orbitCenter + glm::vec3(orbitRadius * cos(angle), 0.25f * sin(12.566f * u), orbitRadius * sin(angle));
-		naviYaw = atan2(-sin(angle), cos(angle));   // tangent of the circle
-		desiredPos = finalCamPos;
-		desiredTarget = finalCamTarget;
-		followRate = 1.6f;
-		if (phaseTime >= ORBIT_DURATION) {
+	} else {                          // TOUR_END: Navi hovers, the camera looks at the windmill
+		naviPos = TOUR_POINTS.back() + glm::vec3(0.0f, 0.1f * sin(3.0f * tourTime), 0.0f);
+		desiredPos = TOUR_POINTS.back() - naviForward * 3.0f + up * 1.5f;
+		desiredTarget = WINDMILL_POSITION + glm::vec3(0.0f, 6.0f, 0.0f);   // the middle of the windmill
+		if (phaseTime >= END_DURATION) {
 			stopTour();
 			return;
 		}
 	}
 
-	// exponential smoothing: every frame the camera covers the same fraction of the
-	// remaining distance -> no jumps when G switches the view or the phase changes
-	float k = 1.0f - exp(-followRate * deltaTime);
+	// smoothing: every frame the camera covers the same fraction of the remaining
+	// distance, so it never jumps (corners of the path, the switch to the end phase).
+	// exp(...) makes the fraction independent of the FPS
+	float k = 1.0f - exp(-3.0f * deltaTime);
 	tourCamPos += (desiredPos - tourCamPos) * k;
 	tourCamTarget += (desiredTarget - tourCamTarget) * k;
 }
@@ -1404,26 +1293,20 @@ void renderScene() {
 
 	// ================= pass 1: shadow map (lab 9) =================
 	// always filled (even with the directional light off) so the shader never
-	// reads an uninitialized texture. In eco mode only every 2nd frame: in between,
-	// the depth texture simply keeps the previous shadow map
-	frameCounter++;
-	bool updateShadowMap = !ecoMode || shadowMapDirty || (frameCounter % 2 == 0);
-	if (updateShadowMap) {
-		depthMapShader.useShaderProgram();
-		glUniformMatrix4fv(glGetUniformLocation(depthMapShader.shaderProgram, "lightSpaceTrMatrix"),
-			1, GL_FALSE, glm::value_ptr(lightSpaceTrMatrix));
+	// reads an uninitialized texture
+	depthMapShader.useShaderProgram();
+	glUniformMatrix4fv(glGetUniformLocation(depthMapShader.shaderProgram, "lightSpaceTrMatrix"),
+		1, GL_FALSE, glm::value_ptr(lightSpaceTrMatrix));
 
-		glViewport(0, 0, SHADOW_WIDTH, SHADOW_HEIGHT);
-		glBindFramebuffer(GL_FRAMEBUFFER, shadowMapFBO);
-		glClear(GL_DEPTH_BUFFER_BIT);
-		// the shadow map must contain the real geometry even in wireframe / points mode
-		glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+	glViewport(0, 0, SHADOW_WIDTH, SHADOW_HEIGHT);
+	glBindFramebuffer(GL_FRAMEBUFFER, shadowMapFBO);
+	glClear(GL_DEPTH_BUFFER_BIT);
+	// the shadow map must contain the real geometry even in wireframe / points mode
+	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
-		drawObjects(depthMapShader, true);
+	drawObjects(depthMapShader, true);
 
-		glBindFramebuffer(GL_FRAMEBUFFER, 0);
-		shadowMapDirty = false;
-	}
+	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
 	// ================= pass 2: the scene seen from the camera =================
 	glViewport(0, 0, retina_width, retina_height);
@@ -1589,9 +1472,7 @@ void renderScene() {
 	// ---------- Navi ----------
 	// drawn emissive (she is a light source, so she is not lit herself) and not in
 	// drawObjects(): a small glowing fairy should not cast a shadow
-	// in the tour, from Navi's point of view the camera is inside her: do not draw her
-	bool cameraInsideNavi = tourPhase != TOUR_OFF && glm::length(tourCamPos - naviPos) < 1.0f;
-	if (naviEnabled && !cameraInsideNavi) {
+	if (naviEnabled) {
 		// local -> world: move the sphere's center to the origin, scale, turn towards
 		// the direction of movement, place on the path
 		glm::mat4 naviModel = glm::translate(glm::mat4(1.0f), naviPos);
@@ -1688,7 +1569,7 @@ void renderScene() {
 	}
 }
 
-// 2D overlay: captions of the tour, the list of controls (Tab), small hints
+// 2D overlay: hint during the tour, the list of controls (Tab), small hints
 void drawOverlay() {
 	if (retina_width <= 0 || retina_height <= 0)
 		return;
@@ -1696,22 +1577,7 @@ void drawOverlay() {
 	textRenderer.Begin(textShader, retina_width, retina_height);
 
 	if (tourPhase != TOUR_OFF) {
-		// caption: fades in and out, in the top-left corner
-		if (captionIndex >= 0) {
-			float age = tourTime - captionStart;
-			float alpha = glm::smoothstep(0.0f, 0.6f, age) * (1.0f - glm::smoothstep(CAPTION_DURATION - 0.8f, CAPTION_DURATION, age));
-			if (alpha > 0.0f) {
-				const Caption& c = TOUR_CAPTIONS[captionIndex];
-				float titleScale = 3.0f * ui, textScale = 1.6f * ui;
-				float w = glm::max(textRenderer.TextWidth(c.title, titleScale), textRenderer.TextWidth(c.text, textScale));
-				float h = textRenderer.TextHeight(c.title, titleScale) + textRenderer.TextHeight(c.text, textScale);
-				float x = 24.0f * ui, y = 24.0f * ui, pad = 14.0f * ui;
-				textRenderer.DrawRect(x - pad, y - pad, w + 2 * pad, h + 2 * pad + 10.0f * ui, glm::vec4(0.0f, 0.0f, 0.0f, 0.5f * alpha));
-				textRenderer.DrawText(c.title, x, y, titleScale, glm::vec4(1.0f, 0.85f, 0.45f, alpha));
-				textRenderer.DrawText(c.text, x, y + textRenderer.TextHeight(c.title, titleScale) + 10.0f * ui, textScale, glm::vec4(1.0f, 1.0f, 1.0f, alpha));
-			}
-		}
-		std::string hint = "TUR DE PREZENTARE    T - opreste    G - camera Navi / laterala";
+		std::string hint = "TUR DE PREZENTARE    T - opreste";
 		float s = 1.5f * ui;
 		textRenderer.DrawText(hint, retina_width - textRenderer.TextWidth(hint, s) - 20.0f * ui,
 			retina_height - 30.0f * ui, s, glm::vec4(1.0f, 1.0f, 1.0f, 0.85f));
@@ -1762,7 +1628,7 @@ void drawOverlay() {
 			"W A S D, mouse    miscare / privire  (M elibereaza cursorul)\n"
 			"Space / Ctrl      sus / jos      Shift  viteza mare\n"
 			"1 2 3 / 4         solid, wireframe, puncte / flat-smooth\n"
-			"T                 turul de prezentare (G - camera Navi / laterala)\n"
+			"T                 turul de prezentare\n"
 			"L                 amurg / noapte\n"
 			"H / P             umbre / PCF (margini netede)\n"
 			"F                 ceata      5 / 6  ceata mai rara / mai deasa\n"
@@ -1773,7 +1639,6 @@ void drawOverlay() {
 			"sageti, PgUp/PgDn muta obiectul selectat (pe sol / pe Y)\n"
 			"Q / E   Z / X     roteste / scaleaza obiectul selectat\n"
 			"Backspace         reseteaza obiectul selectat\n"
-			"V                 mod eco: ~60 FPS, umbre la fiecare al 2-lea cadru\n"
 			"R                 ploaie      K  fulger (cand ploua)\n"
 			"J                 lanterna (lumina spot)\n"
 			"I                 pozitia camerei      F11  ecran complet (borderless)\n"
@@ -1814,7 +1679,7 @@ void updateTiming() {
 		char fog[16];
 		snprintf(fog, sizeof(fog), "%.4f", fogDensity);
 		std::string title = "Zelda_PG - " + std::to_string((int)(fps + 0.5)) + " FPS"
-			+ (ecoMode ? " (eco)" : "") + " - ceata "
+			+ " - ceata "
 			+ (fogEnabled ? std::string(fog) : std::string("oprita"));
 		glfwSetWindowTitle(glWindow, title.c_str());
 		fpsFrames = 0;
@@ -1822,27 +1687,7 @@ void updateTiming() {
 	}
 }
 
-// eco mode: at most 60 frames per second. The deadline of every frame is computed from
-// the previous deadline (not from "now"), so small delays do not add up and the average
-// stays at 60. If a frame is late it is not made up for (no burst of fast frames).
-void limitFrameRate() {
-	double now = glfwGetTime();
-	if (!ecoMode) {
-		nextFrameDeadline = now;
-		return;
-	}
-	nextFrameDeadline += ECO_FRAME_TIME;
-	if (nextFrameDeadline < now) {
-		nextFrameDeadline = now;
-		return;
-	}
-	std::this_thread::sleep_for(std::chrono::duration<double>(nextFrameDeadline - now));
-}
-
 void cleanup() {
-#if defined (_WIN32)
-	timeEndPeriod(1);
-#endif
 	glDeleteBuffers(1, &boundsVBO);
 	glDeleteVertexArrays(1, &boundsVAO);
 	glDeleteTextures(1, &depthMapTexture);
@@ -1854,12 +1699,6 @@ void cleanup() {
 }
 
 int main(int argc, const char * argv[]) {
-
-#if defined (_WIN32)
-	// by default Windows wakes a sleeping thread only every 15.6 ms; with a 1 ms timer
-	// the frame limiter of the eco mode can keep an even 60 FPS
-	timeBeginPeriod(1);
-#endif
 
 	if (!initOpenGLWindow()) {
 		glfwTerminate();
@@ -1884,9 +1723,8 @@ int main(int argc, const char * argv[]) {
 		<< "  + / -            - wind speed (windmill blades)\n"
 		<< "  N                - Navi on / off\n"
 		<< "  F                - fog on / off, 5 / 6 - thinner / thicker\n"
-		<< "  T                - presentation tour (G - Navi's view / side view)\n"
+		<< "  T                - presentation tour\n"
 		<< "  Tab              - list of controls on screen\n"
-		<< "  V                - eco mode (~60 FPS, shadow map every 2nd frame)\n"
 		<< "  R                - rain on / off\n"
 		<< "  F11              - borderless fullscreen\n"
 		<< "  J                - flashlight (spot light)\n"
@@ -1915,7 +1753,6 @@ int main(int argc, const char * argv[]) {
 
 		glfwPollEvents();
 		glfwSwapBuffers(glWindow);
-		limitFrameRate();
 	}
 
 	cleanup();

@@ -2,8 +2,8 @@
 //  TextRenderer.hpp
 //  Zelda_PG
 //
-//  Text and semi-transparent panels drawn over the scene (the captions of the
-//  presentation tour and the list of controls shown with Tab).
+//  Text and semi-transparent panels drawn over the scene (the list of controls
+//  shown with Tab, the selected object, the music, the camera position).
 //
 //  The letters come from stb_easy_font.h (public domain, same author as stb_image):
 //  it turns a string into small rectangles (quads), one for every segment of every

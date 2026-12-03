@@ -46,7 +46,7 @@ Totul e scris direct peste **OpenGL 4.1 core** (fără engine), pornind de la cl
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/06_lake.png" width="100%"><br><b>Lacul</b><br><sub>valuri în vertex shader, reflexie Fresnel, nori semitransparenți</sub></td>
-    <td align="center"><img src="docs/screenshots/09_tour_forest.png" width="100%"><br><b>Turul de prezentare (T)</b><br><sub>din perspectiva lui Navi, pe un spline Catmull-Rom</sub></td>
+    <td align="center"><img src="docs/screenshots/09_tour_forest.png" width="100%"><br><b>Turul de prezentare (T)</b><br><sub>Navi coboară din cer, camera o urmărește din lateral</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/07_colliders.png" width="100%"><br><b>Coliziuni (C, F2)</b><br><sub>AABB-uri: roșu fixe, portocaliu obiecte mutabile</sub></td>
@@ -60,7 +60,7 @@ Totul e scris direct peste **OpenGL 4.1 core** (fără engine), pornind de la cl
 
 | Categorie | Implementare |
 |---|---|
-| 🎥 **Cameră** | freecam (WASD + mouse, limită de pitch), coliziuni AABB cu alunecare pe pereți, **tur de prezentare** pe spline Catmull-Rom parcurs cu viteză constantă (tabel de lungime de arc), cameră din perspectiva lui Navi sau laterală |
+| 🎥 **Cameră** | freecam (WASD + mouse, limită de pitch), coliziuni AABB cu alunecare pe pereți, **tur de prezentare**: Navi coboară din cer și zboară pe un traseu din segmente drepte, cu viteză constantă, iar camera o urmărește din lateral, netezit |
 | 🔁 **Transformări** | orice obiect selectabil (personaje, moară, tarabe): translație, rotație, scalare din taste, cu cutie de încadrare; palele morii = ierarhie de transformări |
 | 💡 **Lumini** | **direcțională** (soare / lună, cu umbre) · **13 punctiforme** (12 felinare care pâlpâie + Navi mobilă) · **spot** (lanternă, J) · Blinn-Phong per pixel, în eye space |
 | 🌑 **Umbre** | shadow mapping (2 treceri, hartă 4096²), bias după unghi, **PCF 3×3**, frunze cu alpha test și în harta de umbre |
@@ -70,7 +70,7 @@ Totul e scris direct peste **OpenGL 4.1 core** (fără engine), pornind de la cl
 | 🌧️ **Vreme** | **ploaie pe GPU** (pozițiile din `gl_InstanceID` + timp, zero muncă pe CPU), cer și lumină mai întunecate, **fulgere** cu umbre |
 | 🌀 **Animații** | pale de moară și morișci după viteza vântului, aripile lui Navi, Makar care plutește, valurile lacului, felinare care pâlpâie |
 | 🖥️ **Moduri** | solid · wireframe · puncte · flat shading (normale din `dFdx`/`dFdy`) · Blinn-Phong / Phong |
-| ⚡ **Performanță** | mod eco (60 FPS + umbre la fiecare al 2-lea cadru: ~25 W în loc de ~86 W pe GPU), lumini îndepărtate sărite în shader, biblioteci optimizate în Debug |
+| ⚡ **Performanță** | instancing, lumini îndepărtate sărite în shader, biblioteci optimizate în Debug |
 | 🧩 **Extra** | text pe ecran (stb_easy_font), meniu de comenzi pe Tab, borderless fullscreen (F11), muzică de fundal (mp3 prin Windows MCI) |
 
 ## 🎮 Comenzi
@@ -80,7 +80,7 @@ Totul e scris direct peste **OpenGL 4.1 core** (fără engine), pornind de la cl
 | `W A S D` + mouse | mișcare / privire | `Space` / `Ctrl` | sus / jos |
 | `Shift` | viteză mare | `M` | eliberează cursorul |
 | `1` `2` `3` | solid / wireframe / puncte | `4` | flat / smooth |
-| `T` | turul de prezentare | `G` | camera turului: Navi / laterală |
+| `T` | turul de prezentare | `I` | poziția camerei |
 | `L` | amurg / noapte | `H` / `P` | umbre / PCF |
 | `F` | ceață | `5` / `6` | ceață mai rară / mai deasă |
 | `R` | ploaie | `K` | fulgere |
@@ -90,7 +90,6 @@ Totul e scris direct peste **OpenGL 4.1 core** (fără engine), pornind de la cl
 | `Q` / `E` | rotește obiectul | `Z` / `X` | scalează obiectul |
 | `Backspace` | resetează obiectul | `C` / `F2` | coliziuni / arată cutiile |
 | `9` / `0` | piesa anterioară / următoare | `F1` | muzică on / off |
-| `V` | mod eco | `I` | poziția camerei |
 | `F11` | ecran complet | `Tab` | lista de comenzi |
 
 ## 🚀 Setup
@@ -137,7 +136,7 @@ Zelda_PG/
     ├── Shader / Camera / Mesh / Model3D    clasele din laborator (extinse: instancing, cache de texturi)
     ├── SkyBox                cer procedural
     ├── Forest                plasarea procedurală a copacilor
-    ├── CameraTour            spline Catmull-Rom cu parametrizare după lungimea arcului
+    ├── CameraTour            traseul turului: segmente drepte, parcurse cu viteză constantă
     ├── Rain                  ploaie instanced, calculată pe GPU
     ├── Collision             AABB-uri, testul cameră–obstacol, alunecare
     ├── TextRenderer          text 2D (stb_easy_font)
@@ -154,7 +153,6 @@ input + animații (Navi, pale, vânt, ploaie, fulger)
         │
         ▼
 1. Trecerea de umbre   ── scena văzută din soare → textură de adâncime 4096² (FBO)
-        │                 (în modul eco doar la fiecare al 2-lea cadru)
         ▼
 2. Trecerea principală ── scena din cameră: Blinn-Phong cu 1 + 13 + 1 lumini, umbre (PCF),
         │                 ceață, apă, munți
@@ -187,14 +185,14 @@ Everything is written directly on **OpenGL 4.1 core** (no engine), starting from
 
 | Category | Implementation |
 |---|---|
-| 🎥 **Camera** | free camera (WASD + mouse), AABB collisions with wall sliding, **presentation tour** on a Catmull-Rom spline at constant speed (arc-length table), first-person (Navi) or side view |
+| 🎥 **Camera** | free camera (WASD + mouse), AABB collisions with wall sliding, **presentation tour**: Navi drops from the sky and flies along a polyline at constant speed, followed by a smoothed side camera |
 | 🔁 **Transforms** | every selectable object: translate, rotate, scale from the keyboard, with a bounding box; the windmill blades use a transform hierarchy |
 | 💡 **Lights** | **directional** (sun / moon, casts shadows) · **13 point lights** (12 flickering lanterns + moving Navi) · **spot** (flashlight) · per-pixel Blinn-Phong in eye space |
 | 🌑 **Shadows** | two-pass shadow mapping (4096² map), slope-scaled bias, **3×3 PCF**, alpha-tested leaves in the shadow pass |
 | 🌲 **Forest** | ~420 procedurally placed trees (jittered grid, fixed seed) drawn with **instancing**; wind sway in the vertex shader |
 | 🌫️ **Atmosphere** | procedural sky, adjustable exp² **fog**, generated mountains, drifting semi-transparent clouds |
 | 🌧️ **Weather** | **GPU rain** (positions from `gl_InstanceID` + time, no CPU work), darker sky and light, **lightning** with shadows |
-| ⚡ **Performance** | eco mode (60 FPS + shadow map every other frame: ~25 W instead of ~86 W GPU power), distant lights skipped in the shader |
+| ⚡ **Performance** | instancing, distant lights skipped in the shader |
 | 🧩 **Extras** | on-screen text, Tab help menu, borderless fullscreen (F11), background music (mp3 via Windows MCI) |
 
 The full list of controls is shown in the app with **Tab** (and in the table above).
