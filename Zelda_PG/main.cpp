@@ -307,7 +307,7 @@ glm::vec3 naviPos;             // world position, updated every frame
 float naviYaw = 0.0f;          // radians, Navi faces the direction of movement
 float naviFlap = 0.0f;         // radians, current angle of the wings
 
-gps::SkyBox mySkyBox;              // procedural sky (gradient, sun / moon, stars)
+gps::SkyBox mySkyBox;              // procedural sky (gradient, sun / moon)
 
 gps::Shader myCustomShader;        // basic.vert/.frag  - lighting + shadows
 gps::Shader lightShader;           // light.vert/.frag  - light sources, emissive
@@ -343,9 +343,6 @@ float phaseTime = 0.0f;                // seconds since the current phase starte
 float tourDistance = 0.0f;             // meters travelled on the path
 glm::vec3 tourCamPos, tourCamTarget;   // the camera of the tour (smoothed)
 glm::vec3 naviForward(0.0f, 0.0f, -1.0f);   // horizontal direction of flight (smoothed)
-// after the tour Navi flies back to her usual path in 2 s instead of jumping there
-float naviReturnBlend = 1.0f;
-glm::vec3 naviReturnFrom;
 
 // ---------------- on-screen text ----------------
 gps::TextRenderer textRenderer;
@@ -483,8 +480,6 @@ void stopTour() {
 	yaw = glm::degrees(atan2(dir.z, dir.x));      // inverse of Camera::rotate()
 	pitch = glm::degrees(asin(dir.y));
 	firstMouse = true;
-	naviReturnFrom = naviPos;
-	naviReturnBlend = 0.0f;
 	std::cout << "Tour stopped" << std::endl;
 }
 
@@ -1176,10 +1171,6 @@ void updateAnimations() {
 	} else {
 		naviYaw = atan2(vel.x, vel.z);
 		naviPos = pathPos;
-		if (naviReturnBlend < 1.0f) { // just after the tour: fly back smoothly
-			naviReturnBlend = glm::min(naviReturnBlend + deltaTime / 2.0f, 1.0f);
-			naviPos = glm::mix(naviReturnFrom, pathPos, glm::smoothstep(0.0f, 1.0f, naviReturnBlend));
-		}
 	}
 	// wings: fast oscillation, +-35 degrees
 	naviFlap = glm::radians(35.0f) * sin(25.0f * t);
@@ -1598,19 +1589,6 @@ void drawOverlay() {
 		float x = (retina_width - w) / 2.0f, y = 20.0f * ui, pad = 10.0f * ui;
 		textRenderer.DrawRect(x - pad, y - pad, w + 2 * pad, textRenderer.TextHeight(text, s) + 2 * pad, glm::vec4(0.0f, 0.0f, 0.0f, 0.45f * alpha));
 		textRenderer.DrawText(text, x, y, s, glm::vec4(0.8f, 0.9f, 1.0f, alpha));
-	}
-	// muted, or nothing to play: a crossed speaker in the bottom-right corner, built from
-	// rectangles (the body of the speaker, then a "cone" of 3 taller and taller steps)
-	if (music.IsMuted() || !music.HasTracks()) {
-		float u = 4.0f * ui;                                      // one "pixel" of the icon
-		float x = retina_width - 22.0f * u, y = retina_height - 22.0f * u;
-		glm::vec4 white(1.0f, 1.0f, 1.0f, 0.85f);
-		textRenderer.DrawRect(x, y + 3.0f * u, 3.0f * u, 4.0f * u, white);
-		for (int step = 0; step < 3; step++) {
-			float h = 6.0f + 2.0f * step;                         // 6, 8, 10 "pixels" tall
-			textRenderer.DrawRect(x + (3.0f + step) * u, y + (5.0f - h / 2.0f) * u, 1.0f * u, h * u, white);
-		}
-		textRenderer.DrawText("x", x + 7.0f * u, y + 1.0f * u, 1.3f * u, glm::vec4(1.0f, 0.3f, 0.3f, 0.95f));
 	}
 
 	if (cameraInfoVisible) {

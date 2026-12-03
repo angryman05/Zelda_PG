@@ -13,12 +13,6 @@ uniform float fogDensity;
 uniform float skyDim;     // 0 = clear sky, > 0 = darker sky while it rains
 uniform float lightningFlash;   // 0 .. 1, the sky lights up for a moment
 
-// pseudo-random number in [0,1) for a 3D cell - used for the stars
-float hash(vec3 p)
-{
-	return fract(sin(dot(p, vec3(12.9898f, 78.233f, 45.164f))) * 43758.5453f);
-}
-
 void main()
 {
 	vec3 d = normalize(skyDir);
@@ -53,15 +47,6 @@ void main()
 	float disc = smoothstep(discSize, discSize + 0.0002f, sunAmount);
 	vec3 discColor = isNight == 0 ? vec3(1.0f, 0.85f, 0.6f) : vec3(0.85f, 0.9f, 1.0f);
 	color += sunColor * glow + discColor * disc;
-
-	// stars at night: the sphere of directions is divided in small cells and a few
-	// of them (random) are lit; they fade towards the horizon
-	if (isNight == 1 && h > 0.0f) {
-		vec3 cell = floor(d * 600.0f);
-		float n = hash(cell);
-		if (n > 0.997f)
-			color += vec3(0.6f) * ((n - 0.997f) / 0.003f) * smoothstep(0.0f, 0.3f, h);
-	}
 
 	// with fog, the sky near the horizon fades to the fog color, so the far
 	// (completely fogged) mountains blend into the sky instead of ending in a hard line

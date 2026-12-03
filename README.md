@@ -38,7 +38,7 @@ Totul e scris direct peste **OpenGL 4.1 core** (fără engine), pornind de la cl
 <table>
   <tr>
     <td align="center" width="50%"><img src="docs/screenshots/02_market.png" width="100%"><br><b>Piața</b><br><sub>tarabe, personaje, 12 felinare (lumini punctiforme)</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/03_night.png" width="100%"><br><b>Noaptea (L)</b><br><sub>lumina lunii, stele, felinare care pâlpâie</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/03_night.png" width="100%"><br><b>Noaptea (L)</b><br><sub>lumina lunii, felinare care pâlpâie</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/04_rain.png" width="100%"><br><b>Ploaie (R) + fulger (K)</b><br><sub>20.000 de picături într-un singur draw call instanced</sub></td>
@@ -66,7 +66,7 @@ Totul e scris direct peste **OpenGL 4.1 core** (fără engine), pornind de la cl
 | 🌑 **Umbre** | shadow mapping (2 treceri, hartă 4096²), bias după unghi, **PCF 3×3**, frunze cu alpha test și în harta de umbre |
 | 🎨 **Texturi** | hărți difuze + speculare din MTL, sRGB, mipmaps, cache comun de texturi între modele |
 | 🌲 **Pădure** | ~420 de copaci plasați procedural (grilă cu jitter, seed fix) și desenați cu **instancing** (un draw call per tip); copacii se leagănă în vânt în vertex shader |
-| 🌫️ **Atmosferă** | cer procedural (gradient, soare / lună, stele), **ceață** exponențial-pătratică (densitate reglabilă), munți generați, nori semitransparenți care plutesc în vânt |
+| 🌫️ **Atmosferă** | cer procedural (gradient, soare / lună), **ceață** exponențial-pătratică (densitate reglabilă), munți generați, nori semitransparenți care plutesc în vânt |
 | 🌧️ **Vreme** | **ploaie pe GPU** (pozițiile din `gl_InstanceID` + timp, zero muncă pe CPU), cer și lumină mai întunecate, **fulgere** cu umbre |
 | 🌀 **Animații** | pale de moară și morișci după viteza vântului, aripile lui Navi, Makar care plutește, felinare care pâlpâie |
 | 🖥️ **Moduri** | solid · wireframe · puncte · flat shading (normale din `dFdx`/`dFdy`) · Blinn-Phong / Phong |
