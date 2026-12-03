@@ -45,7 +45,7 @@ Totul e scris direct peste **OpenGL 4.1 core** (fără engine), pornind de la cl
     <td align="center"><img src="docs/screenshots/05_terrace.png" width="100%"><br><b>Terasa cu moara</b><br><sub>pale animate în jurul pivotului, copac fantasy, umbre</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/06_lake.png" width="100%"><br><b>Lacul</b><br><sub>valuri în vertex shader, reflexie Fresnel, nori semitransparenți</sub></td>
+    <td align="center"><img src="docs/screenshots/06_lake.png" width="100%"><br><b>Lacul</b><br><sub>apă albastră cu luciu Blinn-Phong, Makar pe frunza lui, nori semitransparenți</sub></td>
     <td align="center"><img src="docs/screenshots/09_tour_forest.png" width="100%"><br><b>Turul de prezentare (T)</b><br><sub>Navi coboară din cer, camera o urmărește din lateral</sub></td>
   </tr>
   <tr>
@@ -68,7 +68,7 @@ Totul e scris direct peste **OpenGL 4.1 core** (fără engine), pornind de la cl
 | 🌲 **Pădure** | ~420 de copaci plasați procedural (grilă cu jitter, seed fix) și desenați cu **instancing** (un draw call per tip); copacii se leagănă în vânt în vertex shader |
 | 🌫️ **Atmosferă** | cer procedural (gradient, soare / lună, stele), **ceață** exponențial-pătratică (densitate reglabilă), munți generați, nori semitransparenți care plutesc în vânt |
 | 🌧️ **Vreme** | **ploaie pe GPU** (pozițiile din `gl_InstanceID` + timp, zero muncă pe CPU), cer și lumină mai întunecate, **fulgere** cu umbre |
-| 🌀 **Animații** | pale de moară și morișci după viteza vântului, aripile lui Navi, Makar care plutește, valurile lacului, felinare care pâlpâie |
+| 🌀 **Animații** | pale de moară și morișci după viteza vântului, aripile lui Navi, Makar care plutește, felinare care pâlpâie |
 | 🖥️ **Moduri** | solid · wireframe · puncte · flat shading (normale din `dFdx`/`dFdy`) · Blinn-Phong / Phong |
 | ⚡ **Performanță** | instancing, lumini îndepărtate sărite în shader, biblioteci optimizate în Debug |
 | 🧩 **Extra** | text pe ecran (stb_easy_font), meniu de comenzi pe Tab, borderless fullscreen (F11), muzică de fundal (mp3 prin Windows MCI) |

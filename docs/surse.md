@@ -38,7 +38,7 @@ Modelele externe sunt descărcate de pe Sketchfab (glTF), importate în Blender 
 
 ## Modificări față de original
 - Sanae și Utsuho au schelet și animații în glTF; în OBJ sunt statice (poza din primul cadru).
-- Water waves: animația (shape keys) nu se păstrează în OBJ; din cele 4 planuri suprapuse se folosește doar cel mare, aplatizat și animat în vertex shader, tăiat la un cerc în fragment shader.
+- Water waves: animația (shape keys) nu se păstrează în OBJ; din cele 4 planuri suprapuse se folosește doar cel mare, aplatizat, colorat albastru și tăiat la un cerc în fragment shader.
 - Makar: fără diorama de apă din model (cilindru, valuri, spumă, o piatră); stă pe lacul din scenă.
 - Fluffy Cloud: e făcut din 3 × 225 de felii semitransparente; se desenează cu blending.
 - Low Poly Trees Free / Tree low poly: fiecare copac din fișier e exportat ca model separat, cu baza în origine (pentru instancing); copacii din același fișier stau în același folder și folosesc aceleași texturi.

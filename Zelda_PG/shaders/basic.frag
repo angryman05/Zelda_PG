@@ -62,8 +62,8 @@ uniform int shadowsEnabled;     //H key
 uniform int usePCF;             //P key: 3x3 percentage closer filtering
 
 //fog (F key): exponential squared, depends on the distance from the camera
-//the lake: waterMode = 1 -> water color, sharp sun glints, sky reflection at grazing
-//angles; everything outside the circle (clipCenter, clipRadius) is cut away (discard)
+//the lake: waterMode = 1 -> a blue material with a strong, sharp specular (the sun
+//glints on the water); everything outside the circle (clipCenter, clipRadius) is cut away (discard)
 uniform int waterMode;
 uniform vec2 clipCenter;        //x, z of the circle (world space)
 uniform float clipRadius;       //0 = no clipping
@@ -228,8 +228,8 @@ void main()
 		baseSpecular = materialSpecular;
 
 	if (waterMode == 1) {
-		baseAmbient = vec3(0.04f, 0.12f, 0.15f);    //deep blue-green
-		baseDiffuse = vec3(0.04f, 0.12f, 0.15f);
+		baseAmbient = vec3(0.08f, 0.22f, 0.35f);    //lake blue (a bit lighter: no sky reflection anymore)
+		baseDiffuse = vec3(0.08f, 0.22f, 0.35f);
 		baseSpecular = vec3(1.0f);
 		shininess = 128.0f;                         //small, sharp sun glints
 	}
@@ -289,14 +289,6 @@ void main()
 	if (cloudMode == 1) {
 		float skyLight = 0.25f * clamp(length(lightColor), 0.0f, 1.0f);
 		color = baseDiffuse * (0.6f * lightColor + vec3(skyLight));
-	}
-
-	//water reflects more of the sky when seen at a low angle (Fresnel effect, Schlick-like
-	//approximation): 0 when looking straight down, ~1 when looking along the surface
-	if (waterMode == 1) {
-		float fresnel = pow(1.0f - max(dot(normalEye, viewDirN), 0.0f), 3.0f);
-		vec3 skyTint = ((fogEnabled == 1) ? fogColor : lightColor * 0.5f) * 0.7f;
-		color = mix(color, skyTint, 0.45f * fresnel);
 	}
 
 	//fog: fogFactor = e^(-(d * density)^2) is 1 near the camera and goes to 0 far away;

@@ -469,8 +469,9 @@ void startTour() {
 	pointLightEnabled[NAVI_LIGHT] = true;
 	// the camera starts already next to Navi, so it does not fly in from the old position
 	naviForward = glm::vec3(0.0f, 0.0f, -1.0f);       // the road goes towards -Z
-	tourCamPos = naviTour.PositionAt(0.0f) + glm::vec3(2.5f, 0.8f, 1.2f);
-	tourCamTarget = naviTour.PositionAt(0.0f);
+	// (the same formula as in updateTour, with forward = -Z and side = +X)
+	tourCamPos = naviTour.PositionAt(0.0f) + glm::vec3(0.5f, 1.2f, 3.5f);
+	tourCamTarget = naviTour.PositionAt(0.0f) + glm::vec3(0.0f, 0.0f, -2.0f);
 	std::cout << "Tour started (" << (int)naviTour.Length() << " m)" << std::endl;
 }
 
@@ -1092,10 +1093,12 @@ void updateTour() {
 			naviForward = glm::normalize(glm::mix(naviForward, glm::normalize(flat), 1.0f - exp(-4.0f * deltaTime)));
 		naviYaw = atan2(naviForward.x, naviForward.z);
 
-		// the camera: on Navi's right side, a bit above and behind her, looking at her
+		// the camera: behind Navi and a bit above her (third person), slightly to the right
+		// so she does not hide the middle of the image; it looks a little ahead of her,
+		// so the viewer sees where she is going
 		glm::vec3 side = glm::normalize(glm::cross(naviForward, up));
-		desiredPos = naviPos + side * 2.5f + up * 0.8f - naviForward * 1.2f;
-		desiredTarget = naviPos;
+		desiredPos = naviPos - naviForward * 3.5f + up * 1.2f + side * 0.5f;
+		desiredTarget = naviPos + naviForward * 2.0f;
 
 		if (tourDistance >= naviTour.Length()) {
 			tourPhase = TOUR_END;
@@ -1376,8 +1379,8 @@ void renderScene() {
 	mountainsModel.Draw(myCustomShader);
 
 	// the lake: the 14 x 14 m wave mesh, flattened (its waves are 1 m high, too much for
-	// a pond), cut to a circle in the fragment shader and animated in the vertex shader.
-	// Not in the shadow map: water does not cast shadows
+	// a pond; the small bumps that remain make the sun glints irregular), blue, and cut to
+	// a circle in the fragment shader. Not in the shadow map: water does not cast shadows
 	glm::mat4 waterMatrix = glm::translate(glm::mat4(1.0f), LAKE_CENTER + glm::vec3(0.0f, 0.10f, 0.0f));
 	waterMatrix = glm::scale(waterMatrix, glm::vec3(1.0f, 0.12f, 1.0f));
 	setModel(waterMatrix);   // non-uniform scale: the normal matrix (inverse transpose) handles it
