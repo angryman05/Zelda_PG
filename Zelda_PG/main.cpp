@@ -36,7 +36,6 @@
 #include "TextRenderer.hpp"
 #include "Rain.hpp"
 #include "Collision.hpp"
-#include "MusicPlayer.hpp"
 
 #include <iostream>
 #include <fstream>
@@ -384,12 +383,6 @@ gps::Collision collision;
 bool collisionsEnabled = true;
 bool showColliders = false;    // F2: draw all the boxes (to show how it works)
 
-// ---------------- background music (9 / 0 / F1) ----------------
-// the .mp3 files of the music/ folder, played one after another (MusicPlayer.hpp)
-gps::MusicPlayer music;
-double musicToastTime = -100.0;   // when the name of the track was last shown
-const float MUSIC_TOAST_DURATION = 4.0f;
-
 // ---------------- borderless fullscreen (F11) ----------------
 bool fullscreen = false;
 int windowedX, windowedY, windowedWidth, windowedHeight;   // to restore the window
@@ -593,18 +586,6 @@ void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int
 			printf("camera: glm::vec3(%.1ff, %.1ff, %.1ff)\n", c.x, c.y, c.z);
 			break;
 		}
-		case GLFW_KEY_9:
-			music.Previous();
-			musicToastTime = glfwGetTime();
-			break;
-		case GLFW_KEY_0:
-			music.Next();
-			musicToastTime = glfwGetTime();
-			break;
-		case GLFW_KEY_F1:
-			music.ToggleMute();
-			musicToastTime = glfwGetTime();
-			break;
 		case GLFW_KEY_C:
 			collisionsEnabled = !collisionsEnabled;
 			std::cout << "Collisions " << (collisionsEnabled ? "ON" : "OFF") << std::endl;
@@ -1577,20 +1558,6 @@ void drawOverlay() {
 			retina_height - 30.0f * ui, s, glm::vec4(1.0f, 1.0f, 1.0f, 0.85f));
 	}
 
-	// ---------- music ----------
-	// the name of the track for a few seconds after it changes (or after mute)
-	float toastAge = (float)(glfwGetTime() - musicToastTime);
-	if (toastAge < MUSIC_TOAST_DURATION) {
-		float alpha = 1.0f - glm::smoothstep(MUSIC_TOAST_DURATION - 0.8f, MUSIC_TOAST_DURATION, toastAge);
-		std::string text = !music.HasTracks() ? "Nicio piesa in music/ (adauga fisiere .mp3)"
-		                 : (music.IsMuted() ? "Muzica oprita (F1)" : "Muzica: " + music.CurrentName());
-		float s = 1.8f * ui;
-		float w = textRenderer.TextWidth(text, s);
-		float x = (retina_width - w) / 2.0f, y = 20.0f * ui, pad = 10.0f * ui;
-		textRenderer.DrawRect(x - pad, y - pad, w + 2 * pad, textRenderer.TextHeight(text, s) + 2 * pad, glm::vec4(0.0f, 0.0f, 0.0f, 0.45f * alpha));
-		textRenderer.DrawText(text, x, y, s, glm::vec4(0.8f, 0.9f, 1.0f, alpha));
-	}
-
 	if (cameraInfoVisible) {
 		// position and direction of the camera that is used now (free camera or tour)
 		glm::mat4 inv = glm::inverse(view);
@@ -1624,7 +1591,6 @@ void drawOverlay() {
 			"J                 lanterna (lumina spot)\n"
 			"I                 pozitia camerei      F11  ecran complet (borderless)\n"
 			"C                 coliziuni      F2  arata cutiile de coliziune\n"
-			"9 / 0             piesa anterioara / urmatoare      F1  muzica on / off\n"
 			"Tab               ascunde lista      Esc  iesire";
 		float titleScale = 2.6f * ui, s = 1.6f * ui, pad = 18.0f * ui;
 		float w = textRenderer.TextWidth(help, s), h = textRenderer.TextHeight(help, s) + 40.0f * ui;
@@ -1712,21 +1678,15 @@ int main(int argc, const char * argv[]) {
 		<< "  K                - lightning (while it rains)\n"
 		<< "  I                - camera position on screen (and in the console)\n"
 		<< "  C                - collisions on / off (F2 shows the boxes)\n"
-		<< "  9 / 0, F1        - previous / next track, mute (mp3 files in music/)\n"
 		<< "  L                - dusk / night\n"
 		<< "  H                - shadows on / off\n"
 		<< "  P                - PCF (soft shadow edges) on / off\n"
 		<< "  B                - Blinn-Phong / Phong\n";
 
-	// background music: the mp3 files of music/ (relative to the working directory)
-	music.Load("music/");
-	musicToastTime = glfwGetTime();
-
 	lastFrameTime = fpsTimer = glfwGetTime();
 
 	while (!glfwWindowShouldClose(glWindow)) {
 		updateTiming();
-		music.Update(glfwGetTime());
 		processMovement();
 		updateAnimations();
 		renderScene();

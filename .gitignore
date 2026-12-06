@@ -31,6 +31,6 @@ Zelda_PG/models/*
 !Zelda_PG/models/mountains/
 !Zelda_PG/models/lake/
 
-# background music: the mp3 files are copyrighted, only the folder (with its README) is in git
-Zelda_PG/music/*
-!Zelda_PG/music/README.md
+# old background music folder (the music player was removed): the mp3 files are
+# copyrighted, so the folder stays ignored in case it still exists locally
+Zelda_PG/music/

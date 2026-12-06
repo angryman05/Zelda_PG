@@ -71,7 +71,7 @@ Totul e scris direct peste **OpenGL 4.1 core** (fără engine), pornind de la cl
 | 🌀 **Animații** | pale de moară și morișci după viteza vântului, aripile lui Navi, Makar care plutește, felinare care pâlpâie |
 | 🖥️ **Moduri** | solid · wireframe · puncte · flat shading (normale din `dFdx`/`dFdy`) · Blinn-Phong / Phong |
 | ⚡ **Performanță** | instancing, lumini îndepărtate sărite în shader, biblioteci optimizate în Debug |
-| 🧩 **Extra** | text pe ecran (stb_easy_font), meniu de comenzi pe Tab, borderless fullscreen (F11), muzică de fundal (mp3 prin Windows MCI) |
+| 🧩 **Extra** | text pe ecran (stb_easy_font), meniu de comenzi pe Tab, borderless fullscreen (F11) |
 
 ## 🎮 Comenzi
 
@@ -89,7 +89,6 @@ Totul e scris direct peste **OpenGL 4.1 core** (fără engine), pornind de la cl
 | `O` | selectează obiectul următor | săgeți, `PgUp` / `PgDn` | mută obiectul |
 | `Q` / `E` | rotește obiectul | `Z` / `X` | scalează obiectul |
 | `Backspace` | resetează obiectul | `C` / `F2` | coliziuni / arată cutiile |
-| `9` / `0` | piesa anterioară / următoare | `F1` | muzică on / off |
 | `F11` | ecran complet | `Tab` | lista de comenzi |
 
 ## 🚀 Setup
@@ -103,7 +102,7 @@ git clone https://github.com/angryman05/Zelda_PG.git
 
 1. Se deschide `Zelda_PG.sln` în Visual Studio 2022.
 2. Se alege configurația **x64** (`Debug` sau `Release`).
-3. `F5`. Working directory-ul este folderul proiectului (`Zelda_PG/Zelda_PG/`), de unde se încarcă `shaders/`, `models/` și `music/`.
+3. `F5`. Working directory-ul este folderul proiectului (`Zelda_PG/Zelda_PG/`), de unde se încarcă `shaders/` și `models/`.
 
 > ▶️ Dacă rulezi direct `x64/Release/Zelda_PG.exe`, pornește-l din folderul `Zelda_PG/Zelda_PG/`, altfel nu găsește shaderele.
 
@@ -118,10 +117,6 @@ Pentru scena completă:
    blender --background --python scripts/export_model.py
    blender --background --python scripts/export_windmill.py
    ```
-
-### 🎵 Muzica
-
-Pune fișiere `.mp3` în `Zelda_PG/music/`: se redau în ordine alfabetică. Fișierele audio nu sunt în repository.
 
 ## 🗂️ Structura proiectului
 
@@ -140,10 +135,8 @@ Zelda_PG/
     ├── Rain                  ploaie instanced, calculată pe GPU
     ├── Collision             AABB-uri, testul cameră–obstacol, alunecare
     ├── TextRenderer          text 2D (stb_easy_font)
-    ├── MusicPlayer           playlist mp3 (Windows MCI)
     ├── shaders/              basic, depthMap, skybox, rain, light, text (GLSL 410)
-    ├── models/               OBJ + MTL + texturi
-    └── music/                mp3 (nu sunt în git)
+    └── models/               OBJ + MTL + texturi
 ```
 
 ## 🔧 Pipeline-ul unui cadru
@@ -193,7 +186,7 @@ Everything is written directly on **OpenGL 4.1 core** (no engine), starting from
 | 🌫️ **Atmosphere** | procedural sky, adjustable exp² **fog**, generated mountains, drifting semi-transparent clouds |
 | 🌧️ **Weather** | **GPU rain** (positions from `gl_InstanceID` + time, no CPU work), darker sky and light, **lightning** with shadows |
 | ⚡ **Performance** | instancing, distant lights skipped in the shader |
-| 🧩 **Extras** | on-screen text, Tab help menu, borderless fullscreen (F11), background music (mp3 via Windows MCI) |
+| 🧩 **Extras** | on-screen text, Tab help menu, borderless fullscreen (F11) |
 
 The full list of controls is shown in the app with **Tab** (and in the table above).
 
@@ -204,7 +197,7 @@ The full list of controls is shown in the app with **Tab** (and in the table abo
 1. `git clone https://github.com/angryman05/Zelda_PG.git`
 2. Open `Zelda_PG.sln`, select **x64**, press `F5` (the working directory is `Zelda_PG/Zelda_PG/`).
 
-The third-party Sketchfab models are **not included** (author licenses). The app runs without them, just with those objects missing. To get the full scene, download them as glTF from the links in [`docs/surse.md`](docs/surse.md) and export them with `blender --background --python scripts/export_model.py` (and `export_windmill.py`). Background music: put `.mp3` files in `Zelda_PG/music/`.
+The third-party Sketchfab models are **not included** (author licenses). The app runs without them, just with those objects missing. To get the full scene, download them as glTF from the links in [`docs/surse.md`](docs/surse.md) and export them with `blender --background --python scripts/export_model.py` (and `export_windmill.py`).
 
 ## 📄 License
 
