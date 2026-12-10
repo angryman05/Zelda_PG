@@ -3,13 +3,13 @@
 layout(location=0) in vec3 vPosition;
 layout(location=1) in vec3 vNormal;
 layout(location=2) in vec2 vTexCoords;
-layout(location=3) in mat4 instanceModel;   // per-instance model matrix (trees, locations 3..6)
+layout(location=3) in mat4 instanceModel;   
 
 out vec3 fNormal;
 out vec4 fPosEye;
 out vec2 fTexCoords;
-out vec4 fragPosLightSpace;   // lab 9: position in the light's clip space
-out vec3 fPosWorld;           // world position (the lake is cut out as a circle in world space)
+out vec4 fragPosLightSpace;   
+out vec3 fPosWorld;           // world position 
 
 uniform mat4 model;
 uniform mat4 view;
@@ -36,8 +36,6 @@ void main()
 	if (useInstancing == 1) {
 		worldPos = instanceModel * vec4(vPosition, 1.0f);
 		worldPos.xyz += windSway(vPosition.y, instanceModel[3].xyz);
-		// the trees only have uniform scale, so mat3(view * model) keeps the normals
-		// perpendicular (it can change their length -> normalize)
 		fNormal = normalize(mat3(view * instanceModel) * vNormal);
 	} else {
 		worldPos = model * vec4(vPosition, 1.0f);
@@ -45,12 +43,9 @@ void main()
 	}
 	fPosWorld = worldPos.xyz;
 
-	//compute eye space coordinates (lighting is computed per pixel - Phong shading)
 	fPosEye = view * worldPos;
 	fTexCoords = vTexCoords;
 
-	// lab 9: the fragment must be compared with the shadow map in the light's
-	// reference frame, so it is transformed exactly like in the depth pass
 	fragPosLightSpace = lightSpaceTrMatrix * worldPos;
 
 	gl_Position = projection * fPosEye;

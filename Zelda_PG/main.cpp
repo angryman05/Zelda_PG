@@ -1,17 +1,3 @@
-//
-//  main.cpp
-//  Zelda_PG - "Satul din padure" (Prelucrare Grafica)
-//
-//  Based on the lab 8 code (Blinn-Phong, directional + point lights, lighting maps)
-//  + lab 9 (shadow mapping for the directional light).
-//
-//  Rendering pipeline (every frame):
-//    1. depth pass  - the scene is drawn from the light's point of view into the
-//                     shadow map (a depth texture attached to a framebuffer object)
-//    2. final pass  - the scene is drawn from the camera; every fragment is
-//                     compared with the shadow map to find out if it is in shadow
-//
-
 #if defined (__APPLE__)
 	#define GLFW_INCLUDE_GLCOREARB
 	#define GL_SILENCE_DEPRECATION
@@ -52,46 +38,46 @@ glm::mat4 view;
 glm::mat4 projection;
 glm::mat3 normalMatrix;
 
-// ---------------- shadow map (lab 9) ----------------
-// 4096 x 4096: the shadow map covers the whole village (~110 m), so one texel is
-// ~2.7 cm; with 2048 the shadow edges of small objects would be visibly blocky
+// ---------------- shadow map----------------
+// cu rezolutia de 4096 x 4096 shadow mapu acoopera tot satul
 const unsigned int SHADOW_WIDTH = 4096;
 const unsigned int SHADOW_HEIGHT = 4096;
 GLuint shadowMapFBO;
 GLuint depthMapTexture;
 // texture unit for the shadow map: Mesh::Draw uses units 0..2
-// (ambient, diffuse, specular), so unit 3 is never overwritten
+// unitate de textura pt shadow map: Mesh::draw foloseste unitati 0,1,2 etc.
+// (ambient, diffuse, specular), si atunci nu se scrie peste unitatea 3
 const int SHADOW_TEXTURE_UNIT = 3;
-bool shadowsEnabled = true;    // H
-bool usePCF = true;            // P
+bool shadowsEnabled = true;    // toggle pe umbra : H
+bool usePCF = true;            // toggle intre modul pcf si normal : P
+//la pcf umbrele sunt mai mai ca se face media de 3x3 = 9 ori si se aplica maparea
 
-// ---------------- lights ----------------
-// directional light: the sun at dusk / the moon at night (L toggles)
-glm::vec3 lightDir;            // direction TOWARDS the light (world space)
+// ---------------- lumini ----------------
+// lumina directionala: soarele la apus / luna pe timp de noapte (L toggle)
+glm::vec3 lightDir;            // directia catre lumina (world space)
 glm::vec3 lightColor;
 bool dirLightEnabled = true;
 bool isNight = false;
 glm::vec3 clearColor;
 
-// point lights: 0 .. NR_LANTERNS-1 = the street lanterns, the last one = Navi (moving).
-// NR_POINT_LIGHTS must match the #define in shaders/basic.frag
+// lumini punctiforme : 12 felinare sunt alea de pe strada si a 13a  lumina punctiforma e navi
+// NR_POINT_LIGHTS trebuie sa se potriveasca cu #define in shaders/basic.frag
 const int NR_LANTERNS = 12;
 const int NR_POINT_LIGHTS = NR_LANTERNS + 1;
 const int NAVI_LIGHT = NR_LANTERNS;
 glm::vec3 pointLightPos[NR_POINT_LIGHTS];      // world space
-glm::vec3 pointLightColor[NR_POINT_LIGHTS];    // recomputed every frame (flicker)
+glm::vec3 pointLightColor[NR_POINT_LIGHTS];    //flickerul se recalculeaza de fiecare data
 bool pointLightEnabled[NR_POINT_LIGHTS];       // all true, set in initUniforms()
-const glm::vec3 LANTERN_COLOR(1.0f, 0.6f, 0.2f);   // warm flame, before the flicker
+const glm::vec3 LANTERN_COLOR(1.0f, 0.6f, 0.2f);   // flama calda fix inainte de flicker
 const glm::vec3 NAVI_COLOR(0.35f, 0.65f, 1.0f);    // blue
 
 bool useBlinn = true;          // B toggles Blinn-Phong / Phong
 
-// ---------------- display modes ----------------
+// ---------------- moduri de display ----------------
 GLenum polygonMode = GL_FILL;  // 1 / 2 / 3: solid / wireframe / points
 bool flatShading = false;      // 4: flat / smooth
 
 // ---------------- camera ----------------
-// start at the village gate, at eye height, looking at the fountain
 // (CAMERA_SPAWN from models/kakariko/kakariko_info.txt)
 gps::Camera myCamera(
 				glm::vec3(0.0f, 1.7f, 46.0f),
@@ -99,6 +85,10 @@ gps::Camera myCamera(
 				glm::vec3(0.0f, 1.0f, 0.0f));
 // speeds in meters / second, multiplied with deltaTime so the movement
 // does not depend on the frame rate
+/*
+* viteza e in m/s , inmultit cu deltaTime (dt) ca movementu
+* sa nu depinda de fps-uri
+*/
 float cameraSpeed = 4.0f;
 float cameraFastSpeed = 12.0f;
 
@@ -109,7 +99,7 @@ float pitch = 0.0f;            // horizontal
 float mouseSensitivity = 0.1f;
 double lastX = 0.0, lastY = 0.0;
 bool firstMouse = true;
-bool mouseCaptured = true;                                   // M toggles it
+bool mouseCaptured = true; // M ii da toggle
 
 bool pressedKeys[1024];
 
@@ -119,7 +109,7 @@ float deltaTime = 0.0f;
 double fpsTimer = 0.0;
 int fpsFrames = 0;
 
-// ---------------- objects ----------------
+// ---------------- obiecte ----------------
 gps::Model3D linkModel;
 bool linkLoaded = false;
 // scripts/export_model.py already exports Link at real scale (1.75 m),
@@ -164,23 +154,19 @@ const char* TREE_NAMES[NR_TREE_TYPES] = { "tree_a", "tree_b", "tree_c", "tree_d"
 const char* TREE_FOLDERS[NR_TREE_TYPES] = { "trees_free", "trees_free", "trees_free", "trees_lowpoly", "trees_lowpoly" };
 gps::Model3D treeModels[NR_TREE_TYPES];
 gps::Forest forest;
-// the stylized fantasy tree stands in the middle of the terrace, just behind the crossing
-// where the path from the stairs splits towards the windmill and towards the other house
-// (4 m back, so its roots end at the edge of the paving). Its crown is 13.6 x 12 m:
-// scaled to 0.9 and turned by 90 degrees, so the wider side points away from the paths
-// and does not reach the two lanterns of the terrace (6 - 8 m to the sides)
+// copacul fantasy
 gps::Model3D fantasyTreeModel;
 const glm::vec3 FANTASY_TREE_POSITION(0.0f, 3.0f, -27.0f);
 const float FANTASY_TREE_SCALE = 0.9f;
 
-// ---------------- fog ----------------
-bool fogEnabled = true;        // F
-glm::vec3 fogColor;            // set in setTimeOfDay(), matches the sky near the horizon
+// ---------------- ceata ----------------
+bool fogEnabled = true;        // toggle pe F
+glm::vec3 fogColor;            // setat in setTimeOfDay(), se potriveste cu ceru de pe orizont
 // e^(-(d * density)^2): with the default ~93% visibility at 50 m, ~60% at the
-// mountains (~130 m); 5 / 6 change it between FOG_MIN and FOG_MAX
+// mountains (~130 m); 5 (-) / 6 (+) change it between FOG_MIN and FOG_MAX
 const float FOG_DEFAULT = 0.0055f;
 const float FOG_MIN = 0.001f;
-const float FOG_MAX = 0.04f;           // at 40 m almost nothing is visible any more
+const float FOG_MAX = 0.04f;           // la 40m nu se mai vede nimic
 float fogDensity = FOG_DEFAULT;
 const int NR_PINWHEELS = 8;
 const glm::vec3 PINWHEEL_POSITIONS[NR_PINWHEELS] = {
@@ -193,9 +179,10 @@ const glm::vec3 PINWHEEL_POSITIONS[NR_PINWHEELS] = {
 	glm::vec3(-4.500f, 1.375f, 18.840f),
 	glm::vec3(-3.600f, 1.550f, 18.840f),
 };
-float pinwheelAngle = 0.0f;    // radians, rotation around the Z axis
+float pinwheelAngle = 0.0f;    // exprimat in radiani, rotatii pe axa z
 
-// ---------------- windmill (animated component) ----------------
+
+// ---------------- moara, componenta animata ----------------
 gps::Model3D windmillBody;
 gps::Model3D windmillBlades;
 // pivot and rotation axis of the blades, in the model's coordinates, computed by
@@ -208,11 +195,10 @@ const glm::vec3 WINDMILL_FACE_DIR(-0.5408f, 0.0f, 0.8412f);
 float bladesAngle = 0.0f;      // radians
 float windSpeed = 1.0f;        // + / - ; 0 = no wind, blades stopped
 
-// ---------------- objects that can be selected and transformed ----------------
+// ---------------- obiecte care pot fi transformate ----------------
 // O selects the next object; arrows / PageUp / PageDown move it, Q / E turn it,
 // Z / X scale it, Backspace puts it back. Its model matrix is
 //   T(position) * Ry(rotationY) * S(scale)
-// (read from right to left: scale, then turn, then move to its place)
 struct SceneObject {
 	std::string name;              // shown on the screen
 	gps::Model3D* model;           // for the bounding box of the selection
@@ -238,73 +224,60 @@ gps::Model3D utsuhoModel;
 gps::Model3D makarModel;
 
 // ---------------- the market in the village square ----------------
-// three stalls on an arc around the fountain, each with its counter towards the
-// fountain, and a seller behind every counter, looking at the square.
-// MODEL_FRONT = the direction the counter faces in the model's own coordinates; the
-// stall is turned so that this direction becomes `facing` (towards the fountain)
 gps::Model3D stall1Model, stall3Model, potionStallModel;
 gps::Model3D krisModel, malonModel, sabrinaModel;
 struct MarketStall {
 	const char* stallName;
 	gps::Model3D* stall;
-	glm::vec3 modelFront;      // where the counter looks, in model coordinates
+	glm::vec3 modelFront;      
 	const char* sellerName;
 	gps::Model3D* seller;
-	glm::vec3 position;        // center of the stall, on the ground
-	float sellerBack;          // how far behind the stall's center the seller stands
-	float sellerSide;          // how far to the side (along the stall), 0 = behind the middle
+	glm::vec3 position;        
+	float sellerBack;          
+	float sellerSide;          
 };
 const MarketStall MARKET[] = {
-	// west of the fountain, between the lantern and the watchtower: potions, sold by Kris
 	{ "Taraba cu potiuni", &potionStallModel, glm::vec3(0.0f, 0.0f, 1.0f),
 	  "Kris", &krisModel, glm::vec3(-8.5f, 0.0f, 1.5f), 1.1f, 0.0f },
-	// east of the fountain, before the road to the graveyard: Malon
 	{ "Taraba 1", &stall1Model, glm::vec3(1.0f, 0.0f, 0.0f),
 	  "Malon", &malonModel, glm::vec3(8.5f, 0.0f, 1.0f), 0.5f, 0.0f },
-	// north-east, next to the stairs to the terrace: Sabrina. The tall jugs of this stall
-	// would hide her, so she stands next to its end (the one towards the free square)
 	{ "Taraba 3", &stall3Model, glm::vec3(1.0f, 0.0f, 0.0f),
 	  "Sabrina", &sabrinaModel, glm::vec3(7.0f, 0.0f, -7.0f), -0.3f, 3.4f },
 };
 const int NR_STALLS = sizeof(MARKET) / sizeof(MARKET[0]);
-// Sanae and Utsuho stand on the terrace in front of the windmill, facing each other:
-// on a line perpendicular to the direction the windmill faces, 2.4 m apart
 const glm::vec3 DUO_CENTER(13.7f, 3.0f, -21.3f);
-const glm::vec3 DUO_AXIS(0.8412f, 0.0f, 0.5408f);   // perpendicular to WINDMILL_FACE_DIR
+const glm::vec3 DUO_AXIS(0.8412f, 0.0f, 0.5408f);   
 
-// ---------------- the lake (scripts/gen_lake.py + the "water waves" model) ----------------
-// an empty grass area east of the village; the water mesh (14 x 14 m) is cut to a circle
-// of LAKE_RADIUS in the fragment shader, the stones of lake_rim.obj cover the edge
 const glm::vec3 LAKE_CENTER(28.0f, 0.0f, 18.0f);
-const float LAKE_RADIUS = 6.0f;                     // the same as in scripts/gen_lake.py
+const float LAKE_RADIUS = 6.0f;                     
 gps::Model3D waterModel;
 gps::Model3D lakeRimModel;
 
-// ---------------- clouds ----------------
-// a few clouds high above the valley, drifting with the wind. Drawn semi-transparent
-// (blending) after the sky, sorted from far to near
+// ---------------- norii ----------------
 gps::Model3D cloudModel;
 struct Cloud {
-	glm::vec3 position;        // start position (x drifts with time)
+	glm::vec3 position;        
 	float scale;
 	float yaw;
 };
 std::vector<Cloud> clouds;
-float cloudDrift = 0.0f;       // meters travelled by the clouds along +X
-const float CLOUD_RANGE = 160.0f;   // the clouds wrap around between -RANGE and +RANGE
+float cloudDrift = 0.0f;       // metrii pe care ii parcurg norii pe axa +X
+const float CLOUD_RANGE = 160.0f;   // norii to merg pe intervalul -RANGE si +RANGE
 
-// ---------------- Navi (moving point light) ----------------
+// ---------------- Navi ----------------
 gps::Model3D naviBody;
 gps::Model3D naviWingLeft;
 gps::Model3D naviWingRight;
+
 // center of Navi's sphere in the model's coordinates (models/navi/navi_info.txt):
 // the wings rotate around it and the light is placed there
+
 const glm::vec3 NAVI_CENTER(-0.079f, -0.059f, 0.0f);
-const float NAVI_SCALE = 1.5f; // a bit bigger than real, so she is visible from afar
-bool naviEnabled = true;       // N
-glm::vec3 naviPos;             // world position, updated every frame
-float naviYaw = 0.0f;          // radians, Navi faces the direction of movement
-float naviFlap = 0.0f;         // radians, current angle of the wings
+const float NAVI_SCALE = 1.5f; 
+bool naviEnabled = true;       
+glm::vec3 naviPos;             
+float naviYaw = 0.0f;          
+float naviFlap = 0.0f;         
 
 gps::SkyBox mySkyBox;              // procedural sky (gradient, sun / moon)
 
@@ -314,40 +287,36 @@ gps::Shader depthMapShader;        // depthMap.vert/.frag - shadow map pass
 gps::Shader skyboxShader;          // skybox.vert/.frag   - procedural sky
 gps::Shader textShader;            // text.vert/.frag     - 2D text and panels
 
-// ---------------- presentation tour (T) ----------------
-// Navi drops from the sky above the road, flies in through the gate, between the
-// lanterns, around the fountain, up to the terrace and stops in front of the windmill.
-// The camera follows her from the side; at the end it turns to the windmill for a
-// few seconds, then the free camera is back.
+// ---------------- turul de prezentare (T) ----------------
 gps::CameraTour naviTour;
 const std::vector<glm::vec3> TOUR_POINTS = {
-	glm::vec3(  0.0f, 30.0f, 62.0f),   // 0 high in the sky, above the road to the gate
-	glm::vec3(  0.0f, 3.5f, 50.0f),    // 1 down on the road (no trees there)
-	glm::vec3(  0.0f, 2.5f, 38.0f),    // 2 under the gate beam (3.9 m)
-	glm::vec3( -0.5f, 2.6f, 28.0f),    // 3 between the lanterns (heads at x = +-1.75)
-	glm::vec3(  0.0f, 3.0f, 16.0f),    // 4 towards the square
-	glm::vec3( -4.0f, 4.5f, 6.0f),     // 5 around the fountain (3.6 m), on its west side,
-	glm::vec3( -6.0f, 4.5f, 0.0f),     // 6 above the stalls (3.2 m)
-	glm::vec3( -4.0f, 5.5f, -8.0f),    // 7 over the terrace wall
-	glm::vec3(  3.0f, 5.5f, -12.0f),   // 8 on the terrace
-	glm::vec3( 10.0f, 7.0f, -20.0f),   // 9 in front of the windmill
+	glm::vec3(  0.0f, 30.0f, 62.0f),   // 0 sus pe cer
+	glm::vec3(  0.0f, 3.5f, 50.0f),    // 1 pe drum
+	glm::vec3(  0.0f, 2.5f, 38.0f),    // 2 sub poarta
+	glm::vec3( -0.5f, 2.6f, 28.0f),    // 3 intre felinare
+	glm::vec3(  0.0f, 3.0f, 16.0f),    // 4 catre piateta
+	glm::vec3( -4.0f, 4.5f, 6.0f),     // 5 pe langa fantana
+	glm::vec3( -6.0f, 4.5f, 0.0f),     // 6 deasupra la tarabe
+	glm::vec3( -4.0f, 5.5f, -8.0f),    // 7 peste zidul terasei
+	glm::vec3(  3.0f, 5.5f, -12.0f),   // 8 pe terasa
+	glm::vec3( 10.0f, 7.0f, -20.0f),   // 9 in fata morii de vant
 };
 
 enum TourPhase { TOUR_OFF, TOUR_FLY, TOUR_END };
 TourPhase tourPhase = TOUR_OFF;
-const float TOUR_SPEED = 5.0f;         // Navi's speed on the path, m/s
-const float END_DURATION = 5.0f;       // how long the camera looks at the windmill at the end
-float tourTime = 0.0f;                 // seconds since the tour started
-float phaseTime = 0.0f;                // seconds since the current phase started
-float tourDistance = 0.0f;             // meters travelled on the path
-glm::vec3 tourCamPos, tourCamTarget;   // the camera of the tour (smoothed)
-glm::vec3 naviForward(0.0f, 0.0f, -1.0f);   // horizontal direction of flight (smoothed)
+const float TOUR_SPEED = 5.0f;         
+const float END_DURATION = 5.0f;       
+float tourTime = 0.0f;                 
+float phaseTime = 0.0f;                
+float tourDistance = 0.0f;             
+glm::vec3 tourCamPos, tourCamTarget;   
+glm::vec3 naviForward(0.0f, 0.0f, -1.0f);   
 
 // ---------------- on-screen text ----------------
 gps::TextRenderer textRenderer;
 bool helpVisible = false;              // Tab
 
-// ---------------- rain (R) ----------------
+// ---------------- ploaie (R) ----------------
 // computed on the GPU (Rain.hpp, rain.vert): one instanced draw call for all the drops
 gps::Rain rain;
 gps::Shader rainShader;
@@ -356,29 +325,26 @@ float rainAmount = 0.0f;       // 0 .. 1, follows rainEnabled slowly (the rain f
 const int RAIN_DROPS = 20000;
 const float RAIN_BOX_SIZE = 50.0f;     // the drops fill a 50 x 30 x 50 m box around the camera
 const float RAIN_BOX_HEIGHT = 30.0f;
-const float RAIN_FALL_SPEED = 9.0f;    // m/s, about the speed of real raindrops
+const float RAIN_FALL_SPEED = 9.0f;    // m/s
 
-// ---------------- lightning (K) ----------------
-// only while it rains hard, at random moments 5 - 12 s apart
+// ---------------- fulger (K) ----------------
+// doar cand e ploaie intensa apare pe intervale random gen 5 - 12 secunde
 bool lightningEnabled = true;
-float lightningFlash = 0.0f;   // 0 .. 1, brightness of the current flash
+float lightningFlash = 0.0f;   // luminozitate
 double lightningStart = -100.0;
 double nextLightning = 0.0;
 
-// ---------------- flashlight (J) ----------------
+// ---------------- lanterna (J) ----------------
 // a spot light held by the camera (see basic.frag)
 bool flashlightEnabled = false;
-const glm::vec3 FLASHLIGHT_COLOR(2.6f, 2.45f, 2.15f);      // warm white, strong (> 1: it must win over the attenuation)
+const glm::vec3 FLASHLIGHT_COLOR(2.6f, 2.45f, 2.15f);      // alb, trebuie sa fie mai mari decat 1 valorile ca sa castige la atenuare
 const float FLASHLIGHT_INNER = 12.0f;  // degrees: fully lit cone
 const float FLASHLIGHT_OUTER = 24.0f;  // degrees: the light ends here
 
 // ---------------- camera position (I) ----------------
-// shown on the screen; useful to choose the coordinates of new tour points
 bool cameraInfoVisible = false;
 
-// ---------------- collisions (C) ----------------
-// the camera cannot walk through houses, the fountain, the lanterns, the stalls, the
-// characters, the windmill or the tree trunks (Collision.hpp)
+// ---------------- coliziuni (C) ----------------
 gps::Collision collision;
 bool collisionsEnabled = true;
 bool showColliders = false;    // F2: draw all the boxes (to show how it works)
@@ -406,10 +372,9 @@ GLenum glCheckError_(const char *file, int line) {
 }
 #define glCheckError() glCheckError_(__FILE__, __LINE__)
 
-// the projection depends on the aspect ratio, so it is recomputed on resize
 void updateProjection() {
 	if (retina_width <= 0 || retina_height <= 0)
-		return;   // minimized window - avoid a division by zero
+		return;   
 
 	projection = glm::perspective(glm::radians(80.0f), (float)retina_width / (float)retina_height, 0.1f, 1000.0f);
 
@@ -430,21 +395,18 @@ void windowResizeCallback(GLFWwindow* window, int width, int height) {
 	updateProjection();
 }
 
-// sets the directional light and the sky color for dusk / night
 void setTimeOfDay() {
 	if (!isNight) {
-		// low sun -> long shadows, warm orange light
 		lightDir = glm::normalize(glm::vec3(-0.7f, 0.45f, -0.55f));
 		lightColor = glm::vec3(1.0f, 0.6f, 0.35f);
-		clearColor = glm::vec3(0.55f, 0.28f, 0.32f);   // hidden by the sky, kept as a fallback
-		fogColor = glm::vec3(0.62f, 0.34f, 0.24f);     // warm dusk haze
+		clearColor = glm::vec3(0.55f, 0.28f, 0.32f);   
+		fogColor = glm::vec3(0.62f, 0.34f, 0.24f);     
 	}
 	else {
-		// the moon: higher in the sky, weak bluish light
 		lightDir = glm::normalize(glm::vec3(0.4f, 0.8f, 0.3f));
 		lightColor = glm::vec3(0.2f, 0.25f, 0.45f);
 		clearColor = glm::vec3(0.01f, 0.01f, 0.03f);
-		fogColor = glm::vec3(0.02f, 0.03f, 0.06f);     // dark blue, like the night horizon
+		fogColor = glm::vec3(0.02f, 0.03f, 0.06f);     
 	}
 	glClearColor(clearColor.r, clearColor.g, clearColor.b, 1.0f);
 
@@ -465,7 +427,6 @@ void startTour() {
 	std::cout << "Tour started (" << (int)naviTour.Length() << " m)" << std::endl;
 }
 
-// back to the free camera, exactly where the tour camera is, looking the same way
 void stopTour() {
 	tourPhase = TOUR_OFF;
 	myCamera = gps::Camera(tourCamPos, tourCamTarget, glm::vec3(0.0f, 1.0f, 0.0f));
@@ -885,33 +846,21 @@ void initModels() {
 	textRenderer.Init();
 	rain.Init();
 
-	// the selectable objects and their start transformations.
-	// The windmill is turned so that its blade axis points towards WINDMILL_FACE_DIR:
-	// a rotation around Y adds its angle to the angle atan2(x, z) of any horizontal
-	// direction, so the needed rotation is the difference of the two angles
 	float windmillYaw = glm::degrees(atan2(WINDMILL_FACE_DIR.x, WINDMILL_FACE_DIR.z)
 	                               - atan2(WINDMILL_BLADES_AXIS.x, WINDMILL_BLADES_AXIS.z));
 	sceneObjects.push_back({ "Link", &linkModel, LINK_POSITION, 0.0f, 1.0f, LINK_POSITION, 0.0f, 1.0f });
 	sceneObjects.push_back({ "Moara", &windmillBody, WINDMILL_POSITION, windmillYaw, 1.0f, WINDMILL_POSITION, windmillYaw, 1.0f });
 
-	// Sanae and Utsuho face each other: the models look towards +Z, and a model
-	// turned by atan2(d.x, d.z) around Y looks in the direction d
 	glm::vec3 sanaePos = DUO_CENTER - DUO_AXIS * 1.2f;
 	glm::vec3 utsuhoPos = DUO_CENTER + DUO_AXIS * 1.2f;
-	float sanaeYaw = glm::degrees(atan2(DUO_AXIS.x, DUO_AXIS.z));      // looks along +axis
-	float utsuhoYaw = sanaeYaw - 180.0f;                               // looks along -axis
+	float sanaeYaw = glm::degrees(atan2(DUO_AXIS.x, DUO_AXIS.z));      
+	float utsuhoYaw = sanaeYaw - 180.0f;                               
 	sceneObjects.push_back({ "Sanae", &sanaeModel, sanaePos, sanaeYaw, 1.0f, sanaePos, sanaeYaw, 1.0f });
 	sceneObjects.push_back({ "Utsuho", &utsuhoModel, utsuhoPos, utsuhoYaw, 1.0f, utsuhoPos, utsuhoYaw, 1.0f });
-	// Makar floats on his water-lily leaf in the middle of the lake (bigger than real, to be
-	// seen). The leaf is 0.39 m above the model's origin, so the origin goes under the
-	// water: leaf height = 0.39 * scale, put on the water surface (y = 0.16)
 	const float makarScale = 1.8f;
 	glm::vec3 makarPos = LAKE_CENTER + glm::vec3(0.0f, 0.16f - 0.39f * makarScale, 0.0f);
 	sceneObjects.push_back({ "Makar", &makarModel, makarPos, 200.0f, makarScale, makarPos, 200.0f, makarScale });
 
-	// the market: every stall faces the fountain (in the origin). A rotation around Y adds
-	// its angle to the angle atan2(x, z) of a direction, so the stall turns by
-	// angle(facing) - angle(modelFront); the sellers look along +Z in their models
 	for (int i = 0; i < NR_STALLS; i++) {
 		const MarketStall& m = MARKET[i];
 		glm::vec3 facing = glm::normalize(glm::vec3(-m.position.x, 0.0f, -m.position.z));
@@ -968,31 +917,23 @@ void initShaders() {
 	rainShader.loadShader("shaders/rain.vert", "shaders/rain.frag");
 }
 
-// lab 9: framebuffer object with a depth texture attached - the first pass
-// renders the depth of the scene (seen from the light) directly into this texture
 void initFBO() {
-	//generate FBO ID
 	glGenFramebuffers(1, &shadowMapFBO);
 
-	//create depth texture for FBO
 	glGenTextures(1, &depthMapTexture);
 	glBindTexture(GL_TEXTURE_2D, depthMapTexture);
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT,
 		SHADOW_WIDTH, SHADOW_HEIGHT, 0, GL_DEPTH_COMPONENT, GL_FLOAT, NULL);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-	// outside the shadow map the depth is 1.0 (maximum), so nothing is in shadow there
 	float borderColor[] = { 1.0f, 1.0f, 1.0f, 1.0f };
 	glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, borderColor);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
 
-	//attach texture to FBO
 	glBindFramebuffer(GL_FRAMEBUFFER, shadowMapFBO);
 	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthMapTexture, 0);
 
-	// no color buffer is needed, only depth - say so explicitly,
-	// otherwise the framebuffer would not be complete
 	glDrawBuffer(GL_NONE);
 	glReadBuffer(GL_NONE);
 
@@ -1002,12 +943,7 @@ void initFBO() {
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
-// lab 9: view + orthographic projection of the directional light.
-// A directional light has no position, so the "eye" is placed on the light direction,
-// far enough so the whole village is in front of it. Ortho, because the rays are parallel.
 glm::mat4 computeLightSpaceTrMatrix() {
-	// the area that receives shadows: a circle that contains the whole village,
-	// from the gate (z = 46) to the terrace with the windmill (z = -42)
 	const float sceneRadius = 55.0f;
 	glm::vec3 sceneCenter(0.0f, 0.0f, -2.0f);
 	glm::mat4 lightView = glm::lookAt(sceneCenter + lightDir * sceneRadius * 1.5f, sceneCenter, glm::vec3(0.0f, 1.0f, 0.0f));
@@ -1024,8 +960,6 @@ void initUniforms() {
 
 	setTimeOfDay();
 
-	// point lights: the two lanterns (fixed position); the colors are set every
-	// frame in updateAnimations() because of the flicker, Navi's position too
 	for (int i = 0; i < NR_LANTERNS; i++)
 		pointLightPos[i] = LANTERN_POSITIONS[i];
 	for (int i = 0; i < NR_POINT_LIGHTS; i++)
@@ -1041,14 +975,12 @@ void initUniforms() {
 	glUniform1i(glGetUniformLocation(prog, "shadowMap"), SHADOW_TEXTURE_UNIT);
 }
 
-// model matrix of a selectable object: T(position) * Ry(rotationY) * S(scale)
 glm::mat4 getObjectMatrix(const SceneObject& o) {
 	glm::mat4 m = glm::translate(glm::mat4(1.0f), o.position);
 	m = glm::rotate(m, glm::radians(o.rotationY), glm::vec3(0.0f, 1.0f, 0.0f));
 	return glm::scale(m, glm::vec3(o.scale));
 }
 
-// one frame of the presentation tour: moves Navi and the tour camera
 void updateTour() {
 	tourTime += deltaTime;
 	phaseTime += deltaTime;
@@ -1060,18 +992,12 @@ void updateTour() {
 		tourDistance = glm::min(tourDistance + TOUR_SPEED * deltaTime, naviTour.Length());
 		naviPos = naviTour.PositionAt(tourDistance);
 
-		// direction of flight = towards a point 1 m ahead, only the horizontal part (at
-		// the start she falls straight down and the direction would be undefined).
-		// It turns smoothly at the corners of the path instead of snapping
 		glm::vec3 ahead = naviTour.PositionAt(tourDistance + 1.0f);
 		glm::vec3 flat(ahead.x - naviPos.x, 0.0f, ahead.z - naviPos.z);
 		if (glm::length(flat) > 0.01f)
 			naviForward = glm::normalize(glm::mix(naviForward, glm::normalize(flat), 1.0f - exp(-4.0f * deltaTime)));
 		naviYaw = atan2(naviForward.x, naviForward.z);
 
-		// the camera: behind Navi and a bit above her (third person), slightly to the right
-		// so she does not hide the middle of the image; it looks a little ahead of her,
-		// so the viewer sees where she is going
 		glm::vec3 side = glm::normalize(glm::cross(naviForward, up));
 		desiredPos = naviPos - naviForward * 3.5f + up * 1.2f + side * 0.5f;
 		desiredTarget = naviPos + naviForward * 2.0f;
@@ -1080,7 +1006,7 @@ void updateTour() {
 			tourPhase = TOUR_END;
 			phaseTime = 0.0f;
 		}
-	} else {                          // TOUR_END: Navi hovers, the camera looks at the windmill
+	} else {                          
 		naviPos = TOUR_POINTS.back() + glm::vec3(0.0f, 0.1f * sin(3.0f * tourTime), 0.0f);
 		desiredPos = TOUR_POINTS.back() - naviForward * 3.0f + up * 1.5f;
 		desiredTarget = WINDMILL_POSITION + glm::vec3(0.0f, 6.0f, 0.0f);   // the middle of the windmill
@@ -1098,40 +1024,30 @@ void updateTour() {
 	tourCamTarget += (desiredTarget - tourCamTarget) * k;
 }
 
-// all the time-based animations (called once per frame, before rendering)
+//animatii apelate per frame
 void updateAnimations() {
 	float t = (float)glfwGetTime();
 
-	// windmill: the angular speed of the blades is proportional to the wind
 	bladesAngle += windSpeed * 0.8f * deltaTime;
-	// the pinwheels are small and light, so they spin much faster in the same wind
 	pinwheelAngle += windSpeed * 5.0f * deltaTime;
-	// the clouds drift with the wind too (slowly: they are far away)
 	cloudDrift += windSpeed * 1.2f * deltaTime;
-	// the rain comes and goes in ~2 seconds instead of switching on / off at once
 	float rainTarget = rainEnabled ? 1.0f : 0.0f;
 	float rainStep = 0.5f * deltaTime;
 	rainAmount += glm::clamp(rainTarget - rainAmount, -rainStep, rainStep);
 
-	// lightning: a new flash at a random moment, only while it rains hard
 	double now = glfwGetTime();
 	if (lightningEnabled && rainAmount > 0.8f) {
 		if (now >= nextLightning) {
 			lightningStart = now;
-			nextLightning = now + 5.0 + (rand() % 700) / 100.0;    // 5 - 12 s later
+			nextLightning = now + 5.0 + (rand() % 700) / 100.0;    
 		}
 	}
 	else if (now > nextLightning) {
-		nextLightning = now + 2.0;   // the first flash ~2 s after the rain gets strong
+		nextLightning = now + 2.0;   
 	}
-	// a real lightning is not a single flash: it fades out quickly (exp) and flickers
-	// (cos) for about half a second
 	float age = (float)(now - lightningStart);
 	lightningFlash = (age < 0.6f) ? glm::clamp(exp(-6.0f * age) * (0.75f + 0.25f * cos(50.0f * age)), 0.0f, 1.0f) : 0.0f;
 
-	// lanterns: the intensity is a sum of sines with "unrelated" frequencies and a
-	// different phase per lantern, so the flicker looks irregular and the two
-	// lanterns do not pulse together
 	for (int i = 0; i < NR_LANTERNS; i++) {
 		float flicker = 0.85f + 0.10f * sin(13.0f * t + i * 1.7f) + 0.05f * sin(31.0f * t + i * 4.1f);
 		pointLightColor[i] = LANTERN_COLOR * flicker;
@@ -1153,16 +1069,14 @@ void updateAnimations() {
 		naviYaw = atan2(vel.x, vel.z);
 		naviPos = pathPos;
 	}
+
 	// wings: fast oscillation, +-35 degrees
 	naviFlap = glm::radians(35.0f) * sin(25.0f * t);
 
 	pointLightPos[NAVI_LIGHT] = naviPos;
-	// the light is stronger than the color of the model (values > 1 are allowed in
-	// the shader), otherwise the blue glow is barely visible on the objects around
 	pointLightColor[NAVI_LIGHT] = NAVI_COLOR * 2.0f;
 }
 
-// sends the model matrix and the normal matrix for one object (lighting shader)
 void setModel(const glm::mat4& m) {
 	GLuint prog = myCustomShader.shaderProgram;
 	glUniformMatrix4fv(glGetUniformLocation(prog, "model"), 1, GL_FALSE, glm::value_ptr(m));
@@ -1170,9 +1084,6 @@ void setModel(const glm::mat4& m) {
 	glUniformMatrix3fv(glGetUniformLocation(prog, "normalMatrix"), 1, GL_FALSE, glm::value_ptr(normalMatrix));
 }
 
-// draws every object that casts / receives shadows.
-// It is called twice per frame: once with the depth map shader and once with the
-// lighting shader, so both passes see exactly the same geometry.
 void drawObjects(gps::Shader shader, bool depthPass) {
 	shader.useShaderProgram();
 	GLint modelLoc = glGetUniformLocation(shader.shaderProgram, "model");
@@ -1193,8 +1104,6 @@ void drawObjects(gps::Shader shader, bool depthPass) {
 	sendModel(glm::mat4(1.0f));
 	kakarikoModel.Draw(shader);
 
-	// pinwheels: the blades turn around Z (their own axis, the pivot is the origin
-	// of the model), each with a different phase so they do not look synchronized
 	for (int i = 0; i < NR_PINWHEELS; i++) {
 		glm::mat4 m = glm::translate(glm::mat4(1.0f), PINWHEEL_POSITIONS[i]);
 		m = glm::rotate(m, pinwheelAngle + i * 0.7f, glm::vec3(0.0f, 0.0f, 1.0f));
@@ -1202,18 +1111,9 @@ void drawObjects(gps::Shader shader, bool depthPass) {
 		pinwheelBlades.Draw(shader);
 	}
 
-	// the models from Sketchfab are made to be drawn from both sides (their glTF materials
-	// are "doubleSided"): hair strands, bows, wings, sails are single planes. With back-face
-	// culling their back side would disappear (e.g. Utsuho's bow and hair seen from the
-	// front), so culling is off for all of them; it stays on for the closed objects
-	// generated by the scripts (village, mountains), where it is a correct optimization
+	//disable temporar la back culling din cauza anumitor modele de pe sketchfab unde back culling face ca parul din spate spre ex sa nu se randeze si arata dubios
 	glDisable(GL_CULL_FACE);
 
-	// windmill: the body + the blades rotated around their own pivot.
-	// Read from right to left: move the pivot to the origin, rotate around the
-	// axis, move the pivot back, then place it like the body of the windmill.
-	// The blades matrix starts from the body matrix (hierarchy of transformations),
-	// so the blades follow the body when the windmill is moved, turned or scaled
 	glm::mat4 windmillModel = getObjectMatrix(sceneObjects[WINDMILL_OBJECT]);
 	sendModel(windmillModel);
 	windmillBody.Draw(shader);
@@ -1225,18 +1125,14 @@ void drawObjects(gps::Shader shader, bool depthPass) {
 	sendModel(bladesModel);
 	windmillBlades.Draw(shader);
 
-	// Link
 	if (linkLoaded) {
 		sendModel(getObjectMatrix(sceneObjects[LINK_OBJECT]));
 		linkModel.Draw(shader);
 	}
 
-	// Sanae, Utsuho, Makar: the same T * R * S as every selectable object
 	for (int i = SANAE_OBJECT; i < (int)sceneObjects.size(); i++) {
 		glm::mat4 m = getObjectMatrix(sceneObjects[i]);
 		if (i == MAKAR_OBJECT) {
-			// Makar floats: up and down with the waves and a slow swing of his leaf.
-			// Applied before the object matrix in world space (T on the left)
 			float t = (float)glfwGetTime();
 			m = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.03f * sin(1.6f * t), 0.0f)) * m
 			  * glm::rotate(glm::mat4(1.0f), glm::radians(6.0f * sin(0.7f * t)), glm::vec3(0.0f, 1.0f, 0.0f));
@@ -1246,14 +1142,9 @@ void drawObjects(gps::Shader shader, bool depthPass) {
 	}
 	glEnable(GL_CULL_FACE);
 
-	// the stones and the muddy edge around the lake (the water itself is drawn only
-	// in the final pass, see renderScene)
 	sendModel(glm::translate(glm::mat4(1.0f), LAKE_CENTER));
 	lakeRimModel.Draw(shader);
 
-	// trees: one instanced draw call per tree type, the model matrices come from the
-	// instance VBO. Culling is off because the leaf cards are flat and must be seen
-	// (and cast shadows) from both sides
 	glUniform1i(instLoc, 1);
 	glDisable(GL_CULL_FACE);
 	for (int t = 0; t < NR_TREE_TYPES; t++)
@@ -1266,9 +1157,6 @@ void drawObjects(gps::Shader shader, bool depthPass) {
 void renderScene() {
 	glm::mat4 lightSpaceTrMatrix = computeLightSpaceTrMatrix();
 
-	// ================= pass 1: shadow map (lab 9) =================
-	// always filled (even with the directional light off) so the shader never
-	// reads an uninitialized texture
 	depthMapShader.useShaderProgram();
 	glUniformMatrix4fv(glGetUniformLocation(depthMapShader.shaderProgram, "lightSpaceTrMatrix"),
 		1, GL_FALSE, glm::value_ptr(lightSpaceTrMatrix));
@@ -1276,14 +1164,12 @@ void renderScene() {
 	glViewport(0, 0, SHADOW_WIDTH, SHADOW_HEIGHT);
 	glBindFramebuffer(GL_FRAMEBUFFER, shadowMapFBO);
 	glClear(GL_DEPTH_BUFFER_BIT);
-	// the shadow map must contain the real geometry even in wireframe / points mode
 	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 
 	drawObjects(depthMapShader, true);
 
 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
-	// ================= pass 2: the scene seen from the camera =================
 	glViewport(0, 0, retina_width, retina_height);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	glPolygonMode(GL_FRONT_AND_BACK, polygonMode);
@@ -1311,7 +1197,6 @@ void renderScene() {
 	glUniform3fv(glGetUniformLocation(prog, "lightColor"), 1, glm::value_ptr(sceneLightColor));
 	glUniformMatrix4fv(glGetUniformLocation(prog, "lightSpaceTrMatrix"), 1, GL_FALSE, glm::value_ptr(lightSpaceTrMatrix));
 
-	// the lights are sent in eye space
 	glm::vec3 lightDirEye = glm::inverseTranspose(glm::mat3(view)) * lightDir;
 	glUniform3fv(glGetUniformLocation(prog, "lightDir"), 1, glm::value_ptr(lightDirEye));
 	glUniform1i(glGetUniformLocation(prog, "dirLightEnabled"), dirLightEnabled ? 1 : 0);
@@ -1337,22 +1222,15 @@ void renderScene() {
 	glUniform1f(glGetUniformLocation(prog, "fogDensity"), sceneFogDensity);
 	glUniform3fv(glGetUniformLocation(prog, "fogColor"), 1, glm::value_ptr(sceneFogColor));
 
-	// bind the shadow map
 	glActiveTexture(GL_TEXTURE0 + SHADOW_TEXTURE_UNIT);
 	glBindTexture(GL_TEXTURE_2D, depthMapTexture);
 	glActiveTexture(GL_TEXTURE0);
 
 	drawObjects(myCustomShader, false);
 
-	// mountains: only in the final pass, not in the shadow map. They are outside the
-	// area covered by the shadow map anyway, and with the sun this low they would put
-	// the whole village in shadow at dusk
 	setModel(glm::mat4(1.0f));
 	mountainsModel.Draw(myCustomShader);
 
-	// the lake: the 14 x 14 m wave mesh, flattened (its waves are 1 m high, too much for
-	// a pond; the small bumps that remain make the sun glints irregular), blue, and cut to
-	// a circle in the fragment shader. Not in the shadow map: water does not cast shadows
 	glm::mat4 waterMatrix = glm::translate(glm::mat4(1.0f), LAKE_CENTER + glm::vec3(0.0f, 0.10f, 0.0f));
 	waterMatrix = glm::scale(waterMatrix, glm::vec3(1.0f, 0.12f, 1.0f));
 	setModel(waterMatrix);   // non-uniform scale: the normal matrix (inverse transpose) handles it
@@ -1430,11 +1308,8 @@ void renderScene() {
 	lightShader.useShaderProgram();
 	GLuint lprog = lightShader.shaderProgram;
 	glUniformMatrix4fv(glGetUniformLocation(lprog, "view"), 1, GL_FALSE, glm::value_ptr(view));
-	glDisable(GL_CULL_FACE);   // the lantern glass and Navi's wings are thin,
-	                           // they must be seen from both sides
+	glDisable(GL_CULL_FACE);  
 
-	// lantern glass: all the lanterns are in the same file, so they get one color,
-	// the average of the flickering lights
 	glm::mat4 identity(1.0f);
 	glUniformMatrix4fv(glGetUniformLocation(lprog, "model"), 1, GL_FALSE, glm::value_ptr(identity));
 	glm::vec3 glassColor(0.0f);
@@ -1445,11 +1320,7 @@ void renderScene() {
 	kakarikoGlow.Draw(lightShader);
 
 	// ---------- Navi ----------
-	// drawn emissive (she is a light source, so she is not lit herself) and not in
-	// drawObjects(): a small glowing fairy should not cast a shadow
 	if (naviEnabled) {
-		// local -> world: move the sphere's center to the origin, scale, turn towards
-		// the direction of movement, place on the path
 		glm::mat4 naviModel = glm::translate(glm::mat4(1.0f), naviPos);
 		naviModel = glm::rotate(naviModel, naviYaw, glm::vec3(0.0f, 1.0f, 0.0f));
 		naviModel = glm::scale(naviModel, glm::vec3(NAVI_SCALE));
@@ -1476,8 +1347,6 @@ void renderScene() {
 	}
 
 	// ---------- bounding box of the selected object (yellow lines) ----------
-	// the unit cube is scaled / moved to the model's min-max corners (object space),
-	// then gets the object's own model matrix -> it turns and scales with the object
 	// F2: all the collision boxes, red = fixed (village, trees), orange = movable objects
 	if (showColliders) {
 		updateDynamicColliders();
@@ -1515,7 +1384,6 @@ void renderScene() {
 		rainShader.useShaderProgram();
 		GLuint rprog = rainShader.shaderProgram;
 		glm::vec3 camPos = glm::vec3(glm::inverse(view)[3]);
-		// the drops are lit by the (covered) sun / moon, plus some light of the sky
 		glm::vec3 rainColor = 0.5f * sceneLightColor + glm::vec3(0.25f, 0.27f, 0.30f) * (isNight ? 0.4f : 1.0f);
 		glUniformMatrix4fv(glGetUniformLocation(rprog, "view"), 1, GL_FALSE, glm::value_ptr(view));
 		glUniformMatrix4fv(glGetUniformLocation(rprog, "projection"), 1, GL_FALSE, glm::value_ptr(projection));
@@ -1535,7 +1403,7 @@ void renderScene() {
 		glEnable(GL_BLEND);
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 		glDepthMask(GL_FALSE);
-		glDisable(GL_CULL_FACE);       // the streaks are flat, seen from both sides
+		glDisable(GL_CULL_FACE);       
 		rain.Draw(rainShader, RAIN_DROPS);
 		glEnable(GL_CULL_FACE);
 		glDepthMask(GL_TRUE);
@@ -1544,11 +1412,10 @@ void renderScene() {
 	}
 }
 
-// 2D overlay: hint during the tour, the list of controls (Tab), small hints
 void drawOverlay() {
 	if (retina_width <= 0 || retina_height <= 0)
 		return;
-	float ui = retina_height / 720.0f;    // the text keeps its size relative to the window
+	float ui = retina_height / 720.0f;    
 	textRenderer.Begin(textShader, retina_width, retina_height);
 
 	if (tourPhase != TOUR_OFF) {
@@ -1559,10 +1426,9 @@ void drawOverlay() {
 	}
 
 	if (cameraInfoVisible) {
-		// position and direction of the camera that is used now (free camera or tour)
 		glm::mat4 inv = glm::inverse(view);
 		glm::vec3 pos = glm::vec3(inv[3]);
-		glm::vec3 dir = -glm::vec3(inv[2]);            // the camera looks along its -Z axis
+		glm::vec3 dir = -glm::vec3(inv[2]);            
 		char info[160];
 		snprintf(info, sizeof(info), "camera (%.1f, %.1f, %.1f)   yaw %.0f   pitch %.0f   [I] ascunde",
 			pos.x, pos.y, pos.z, glm::degrees(atan2(dir.z, dir.x)), glm::degrees(asin(glm::clamp(dir.y, -1.0f, 1.0f))));
@@ -1614,7 +1480,6 @@ void drawOverlay() {
 	textRenderer.End();
 }
 
-// frame time + FPS counter in the window title (refreshed twice per second)
 void updateTiming() {
 	double now = glfwGetTime();
 	deltaTime = (float)(now - lastFrameTime);
@@ -1625,9 +1490,7 @@ void updateTiming() {
 		double fps = fpsFrames / (now - fpsTimer);
 		char fog[16];
 		snprintf(fog, sizeof(fog), "%.4f", fogDensity);
-		std::string title = "Zelda_PG - " + std::to_string((int)(fps + 0.5)) + " FPS"
-			+ " - ceata "
-			+ (fogEnabled ? std::string(fog) : std::string("oprita"));
+		std::string title = "Zelda_PG - " + std::to_string((int)(fps + 0.5)) + " FPS";
 		glfwSetWindowTitle(glWindow, title.c_str());
 		fpsFrames = 0;
 		fpsTimer = now;

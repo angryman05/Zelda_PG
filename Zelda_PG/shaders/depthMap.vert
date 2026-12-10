@@ -1,11 +1,8 @@
 #version 410 core
 
-// Lab 9 - first pass: the scene is rendered from the light's point of view.
-// Only the depth matters, plus the texture coordinates: the leaves are cut out of
-// their texture with alpha test, and the shadow must have the shape of the leaves
 layout(location=0) in vec3 vPosition;
 layout(location=2) in vec2 vTexCoords;
-layout(location=3) in mat4 instanceModel;   // per-instance model matrix (trees)
+layout(location=3) in mat4 instanceModel;   
 
 out vec2 fTexCoords;
 

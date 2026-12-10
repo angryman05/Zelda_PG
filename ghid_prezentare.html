@@ -28,9 +28,12 @@
   code { background:var(--panel2); padding:1px 5px; border-radius:4px; font:13.5px Consolas,"Cascadia Code",monospace; color:#ffd6a0; }
   pre { background:var(--code); border:1px solid var(--border); border-radius:8px; padding:12px 14px; overflow-x:auto; font:13px/1.5 Consolas,"Cascadia Code",monospace; color:#d6deeb; margin:8px 0; }
   pre code { background:none; padding:0; color:inherit; }
-  ol.trace { margin:6px 0; padding-left:22px; }
-  ol.trace li { margin:4px 0; }
-  ol.trace li code:first-child { color:#9fe0a8; }
+  .step > div { min-width:0; }   /* long code can wrap instead of stretching the column */
+  .trace-title { color:#d7a6ff; font-weight:600; font-size:14px; margin:2px 0 6px; }
+  ol.trace { margin:4px 0; padding:8px 14px 8px 38px; background:var(--code); border:1px solid var(--border); border-radius:8px; }
+  ol.trace li { margin:7px 0; padding-left:4px; line-height:1.55; }
+  ol.trace li::marker { color:#d7a6ff; font-weight:600; }
+  ol.trace li code:first-child { color:#9fe0a8; background:#1c2a20; margin-right:4px; }
   table { border-collapse:collapse; width:100%; margin:10px 0; font-size:14.5px; }
   th, td { border:1px solid var(--border); padding:6px 9px; text-align:left; vertical-align:top; }
   th { background:var(--panel2); color:var(--acc); }
@@ -200,7 +203,7 @@
 <tr><td><code>textShader</code></td><td>text.vert / text.frag</td><td>textul 2D</td></tr>
 </table></div></div>
 <div class="step h"><b>3. Cum funcționează</b><div>Shaderele sunt fișiere text, compilate <b>la rulare</b> de driverul plăcii video. O greșeală de sintaxă nu oprește build-ul din Visual Studio: apare abia la pornire, în consolă, ca <code>Shader compilation error</code>, iar obiectele desenate cu acel shader lipsesc.</div></div>
-<div class="step t"><b>4. Trasare</b> (<code>Shader::loadShader</code>)<div><ol class="trace">
+<div class="step t"><b>4. Trasare</b><div><div class="trace-title"><code>Shader::loadShader</code></div><ol class="trace">
 <li><code>Shader.cpp:64</code> <code>readShaderFile</code> citește tot fișierul <code>.vert</code> într-un string.</li>
 <li><code>Shader.cpp:67-69</code> <code>glCreateShader(GL_VERTEX_SHADER)</code> → <code>glShaderSource</code> → <code>glCompileShader</code>.</li>
 <li><code>Shader.cpp:71</code> <code>shaderCompileLog</code> afișează erorile (<code>glGetShaderInfoLog</code>).</li>
@@ -254,7 +257,7 @@ Locația 0 = poziția, 1 = normala, 2 = UV. În shader: <code>layout(location=0)
 GLint loc = glGetUniformLocation(prog, "fogDensity"); // 2. adresa, după NUME
 glUniform1f(loc, 0.0055f);                          // 3. valoarea</code></pre>
 Numele trebuie să fie <b>identic</b> cu cel din shader. Dacă greșești o literă, <code>glGetUniformLocation</code> întoarce −1 și apelul e ignorat <b>fără nicio eroare</b>. La fel dacă uniforma e declarată, dar nefolosită în shader (compilatorul o elimină). Tablourile (cele 13 lumini) se trimit dintr-o dată: <code>glUniform3fv(loc, 13, ...)</code> (<code>main.cpp:1325</code>).</div></div>
-<div class="step t"><b>4. Trasare</b> (exemplu: tasta H, umbre on/off)<div><ol class="trace">
+<div class="step t"><b>4. Trasare</b><div><div class="trace-title">Exemplu: tasta H, umbre on/off</div><ol class="trace">
 <li><code>main.cpp:65</code> <code>bool shadowsEnabled = true;</code></li>
 <li><code>main.cpp:546-548</code> H → <code>shadowsEnabled = !shadowsEnabled</code>.</li>
 <li><code>main.cpp:1330</code> <code>glUniform1i(..."shadowsEnabled"..., shadowsEnabled ? 1 : 0)</code>.</li>
@@ -298,7 +301,7 @@ Numele trebuie să fie <b>identic</b> cu cel din shader. Dacă greșești o lite
 <b>Direcția „dreapta”</b> = <code>cross(front, up)</code>: produsul vectorial dă un vector perpendicular pe ambele.<br>
 <b>View</b> = <code>lookAt(poziție, țintă, sus)</code>.<br>
 <b>Viteza</b>: <code>speed = cameraSpeed · deltaTime</code> (<code>main.cpp:726</code>), deci 4 metri pe <b>secundă</b>, indiferent de FPS (cap. 11).</div></div>
-<div class="step t"><b>4. Trasare</b> (de la pornire până la pixel)<div><ol class="trace">
+<div class="step t"><b>4. Trasare</b><div><div class="trace-title">De la pornire până la pixel</div><ol class="trace">
 <li><code>main.cpp:96-99</code> obiectul global <code>myCamera</code> e construit înainte de <code>main()</code>.</li>
 <li><code>Camera.cpp:6-13</code> constructorul: salvează poziția, ținta și sus; calculează <code>front = normalize(țintă − poziție)</code> și <code>right = cross(front, up)</code>.</li>
 <li>Utilizatorul ține W apăsat → <code>keyboardCallback</code> (<code>main.cpp:646</code>) pune <code>pressedKeys[W] = true</code>.</li>
@@ -365,7 +368,7 @@ m = scale(m, vec3(scală));                  // T·R·S  → aplicat vârfului: 
 De ce ordinea asta: dacă ai translata întâi și abia apoi ai roti, obiectul s-ar roti în jurul <b>originii lumii</b> (ar orbita fântâna), nu în jurul lui însuși.<br>
 <b>Translația relativă la cameră</b> (<code>:707-708</code>): <code>forward = (cos yaw, 0, sin yaw)</code> (direcția privirii, pe sol), <code>right = (−forward.z, 0, forward.x)</code>. Săgeata sus mută obiectul „de la tine în colo”.<br>
 <b>Scalarea multiplicativă</b> (<code>:720-722</code>): <code>scale *= 1.5<sup>deltaTime</sup></code>, deci ×1,5 pe secundă, la orice mărime; limitată la 0,2–5.</div></div>
-<div class="step t"><b>4. Trasare</b> (O, apoi săgeata sus pe Link)<div><ol class="trace">
+<div class="step t"><b>4. Trasare</b><div><div class="trace-title">O, apoi săgeata sus pe Link</div><ol class="trace">
 <li><code>main.cpp:894</code> Link intră în listă: poziția <code>LINK_POSITION</code> (<code>:129</code>), rotație 0, scală 1.</li>
 <li>Tasta O → <code>main.cpp:606-611</code> <code>selectedObject</code> trece la următorul (−1 = nimic).</li>
 <li>Săgeata sus ținută → <code>processMovement</code> <code>:703</code> ia obiectul selectat → <code>:710</code> <code>position += forward · move</code>.</li>
@@ -449,7 +452,7 @@ De ce ordinea asta: dacă ai translata întâi și abia apoi ai roti, obiectul s
 <tr><td>Makar plutește</td><td><code>:1240-1242</code></td><td>sus-jos <code>0.03 sin 1.6t</code> + leagăn <code>6° sin 0.7t</code></td></tr>
 </table>
 Curba Lissajous: frecvențe diferite pe fiecare axă, deci traseul nu e un cerc și se repetă foarte rar.</div></div>
-<div class="step t"><b>4. Trasare</b> (Navi)<div><ol class="trace">
+<div class="step t"><b>4. Trasare</b><div><div class="trace-title">Navi</div><ol class="trace">
 <li><code>main.cpp:1143</code> poziția pe curbă, din timp.</li>
 <li><code>main.cpp:1151-1153</code> fără tur: <code>naviPos = pathPos</code>, <code>naviYaw</code> din viteză.</li>
 <li><code>main.cpp:1158</code> lumina punctiformă a lui Navi se mută odată cu ea (cap. 22).</li>
@@ -658,7 +661,7 @@ Celelalte două variante din lab: liniară <code>(end − d)/(end − start)</co
 <div class="step"><b>1. Ce este</b><div>Un obiect semitransparent se <b>amestecă</b> cu ce e deja desenat în spatele lui: <code>culoare = sursă·α + destinație·(1 − α)</code>.</div></div>
 <div class="step w"><b>2. Unde e în cod</b><div>Norii: <code>main.cpp:1385-1426</code>. Ploaia: <code>main.cpp:1534-1543</code>. Alpha norilor: <code>basic.frag:203-211</code>.</div></div>
 <div class="step h"><b>3. Cum funcționează</b><div>Regulile din lab, respectate exact la nori: (1) toate obiectele opace întâi; (2) <b>sortare</b> după distanță; (3) desenare de la cel mai îndepărtat la cel mai apropiat. În plus, <code>glDepthMask(GL_FALSE)</code>: transparentele citesc adâncimea (nu apar prin case), dar nu o scriu; altfel feliile unui nor s-ar ascunde una pe alta. Ploaia nu e sortată: picături mici, aproape transparente, de aceeași culoare, deci ordinea nu se vede, iar sortarea a 20.000 pe cadru ar fi scumpă.</div></div>
-<div class="step t"><b>4. Trasare</b> (norii)<div><ol class="trace">
+<div class="step t"><b>4. Trasare</b><div><div class="trace-title">Norii</div><ol class="trace">
 <li><code>main.cpp:1391</code> poziția camerei = <code>inverse(view)[3]</code>.</li>
 <li><code>main.cpp:1394-1404</code> fiecare nor: derivă cu vântul (<code>fmod</code>, reapare pe partea cealaltă), matricea T·R·S, distanța până la cameră.</li>
 <li><code>main.cpp:1405-1406</code> <code>std::sort</code> descrescător după distanță.</li>
