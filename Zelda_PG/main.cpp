@@ -70,6 +70,7 @@ glm::vec3 pointLightColor[NR_POINT_LIGHTS];    //flickerul se recalculeaza de fi
 bool pointLightEnabled[NR_POINT_LIGHTS];       // all true, set in initUniforms()
 const glm::vec3 LANTERN_COLOR(1.0f, 0.6f, 0.2f);   // flama calda fix inainte de flicker
 const glm::vec3 NAVI_COLOR(0.35f, 0.65f, 1.0f);    // blue
+//const glm::vec3 NAVI_COLOR(0.65f, 0.0f, 0.85f);    // mov?
 
 bool useBlinn = true;          // B toggles Blinn-Phong / Phong
 
@@ -1332,7 +1333,8 @@ void renderScene() {
 
 		// wings: rotated around the vertical axis through the sphere's center,
 		// in opposite directions, like a butterfly
-		glm::vec3 wingColor(0.75f, 0.9f, 1.0f);
+		glm::vec3 wingColor(0.75f, 0.9f, 1.0f); // normal
+		//glm::vec3 wingColor(0.55f, 0.0f, 0.65f); // tatl
 		glUniform3fv(glGetUniformLocation(lprog, "cubeColor"), 1, glm::value_ptr(wingColor));
 		const float flaps[2] = { naviFlap, -naviFlap };
 		gps::Model3D* wings[2] = { &naviWingLeft, &naviWingRight };
