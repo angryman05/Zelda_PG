@@ -411,7 +411,7 @@ void updateProjection() {
 	if (retina_width <= 0 || retina_height <= 0)
 		return;   // minimized window - avoid a division by zero
 
-	projection = glm::perspective(glm::radians(45.0f), (float)retina_width / (float)retina_height, 0.1f, 1000.0f);
+	projection = glm::perspective(glm::radians(80.0f), (float)retina_width / (float)retina_height, 0.1f, 1000.0f);
 
 	myCustomShader.useShaderProgram();
 	glUniformMatrix4fv(glGetUniformLocation(myCustomShader.shaderProgram, "projection"), 1, GL_FALSE, glm::value_ptr(projection));
