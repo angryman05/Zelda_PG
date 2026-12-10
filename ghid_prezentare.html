@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghid de prezentare – Zelda_PG (presentation-branch)</title>
+<style>
+  :root { --bg:#13151b; --panel:#1b1e26; --panel2:#232733; --text:#dfe3ea; --muted:#9aa3b2;
+          --acc:#f0b35a; --acc2:#7cc4ff; --green:#8bd48b; --red:#ff7b72; --code:#0e1015; --border:#2e3340; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 "Segoe UI",system-ui,sans-serif; }
+  nav { position:fixed; inset:0 auto 0 0; width:285px; overflow-y:auto; background:var(--panel); border-right:1px solid var(--border); padding:16px 12px 40px; }
+  nav h2 { font-size:15px; color:var(--acc); margin:0 0 8px; }
+  nav a { display:block; color:var(--muted); text-decoration:none; padding:2px 8px; border-radius:6px; font-size:13.5px; }
+  nav a:hover { background:var(--panel2); color:var(--text); }
+  nav .g { margin:12px 0 3px 6px; font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#6c7586; }
+  main { margin-left:285px; max-width:1080px; padding:28px 44px 120px; }
+  h1 { color:var(--acc); margin-top:0; }
+  h2.lab { color:var(--acc); border-bottom:2px solid var(--acc); padding-bottom:6px; margin-top:64px; }
+  section.c { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:4px 22px 16px; margin:22px 0; }
+  section.c h3 { color:var(--acc2); margin:14px 0 6px; font-size:21px; }
+  .step { display:grid; grid-template-columns:150px 1fr; gap:12px; margin:12px 0; }
+  .step > b { color:#111; background:var(--acc); border-radius:6px; padding:3px 8px; height:fit-content; font-size:13px; text-align:center; }
+  .step.w > b { background:var(--acc2); }
+  .step.h > b { background:var(--green); }
+  .step.t > b { background:#d7a6ff; }
+  code { background:var(--panel2); padding:1px 5px; border-radius:4px; font:13.5px Consolas,"Cascadia Code",monospace; color:#ffd6a0; }
+  pre { background:var(--code); border:1px solid var(--border); border-radius:8px; padding:12px 14px; overflow-x:auto; font:13px/1.5 Consolas,"Cascadia Code",monospace; color:#d6deeb; margin:8px 0; }
+  pre code { background:none; padding:0; color:inherit; }
+  ol.trace { margin:6px 0; padding-left:22px; }
+  ol.trace li { margin:4px 0; }
+  ol.trace li code:first-child { color:#9fe0a8; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:14.5px; }
+  th, td { border:1px solid var(--border); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { background:var(--panel2); color:var(--acc); }
+  .note { border-left:4px solid var(--acc2); background:var(--panel2); padding:8px 14px; border-radius:0 6px 6px 0; margin:10px 0; }
+  .note.warn { border-color:var(--red); }
+  .note.q { border-color:var(--green); }
+  .tag { font-size:12px; padding:1px 8px; border-radius:10px; background:#5a4a2a; color:#ffe1a8; margin-left:6px; vertical-align:middle; }
+  .tag.no { background:#5a2a2a; color:#ffc4c4; }
+  .tag.ex { background:#2a4a5a; color:#c4ecff; }
+</style>
+</head>
+<body>
+<nav>
+  <h2>📘 Ghid de prezentare</h2>
+  <a href="#cum">Cum citești ghidul</a>
+  <a href="#harta">Harta lab → proiect</a>
+  <a href="#cadru">Un cadru, de la pornire la ecran</a>
+  <div class="g">Lab 1 – GLM</div>
+  <a href="#glm">1. GLM: vectori și matrici</a>
+  <div class="g">Lab 3 – pipeline</div>
+  <a href="#fereastra">2. Fereastra și contextul</a>
+  <a href="#shader">3. Shaderele și clasa Shader</a>
+  <a href="#bucla">4. Bucla de randare</a>
+  <div class="g">Lab 4 – date și uniforme</div>
+  <a href="#vao">5. VAO / VBO / EBO, atribute</a>
+  <a href="#uniforme">6. Uniformele</a>
+  <a href="#stare">7. Depth test și culling</a>
+  <div class="g">Lab 5 – transformări, cameră</div>
+  <a href="#camera">8. Camera</a>
+  <a href="#mouse">9. Mouse-ul (yaw, pitch)</a>
+  <a href="#proiectie">10. Proiecția și resize</a>
+  <a href="#input">11. Tastatura și deltaTime</a>
+  <a href="#trs">12. Transformări T·R·S, obiecte selectabile</a>
+  <a href="#ierarhie">13. Ierarhia: palele morii, aripile</a>
+  <div class="g">Lab 6 – modele, texturi</div>
+  <a href="#model">14. Model3D: încărcarea OBJ</a>
+  <a href="#texturi">15. Texturile</a>
+  <a href="#animatii">16. Animațiile</a>
+  <div class="g">Lab 7 – iluminare</div>
+  <a href="#normale">17. Normale, normalMatrix, eye space</a>
+  <a href="#phong">18. Phong: ambient, difuz, specular</a>
+  <a href="#directionala">19. Lumina direcțională (amurg / noapte)</a>
+  <a href="#moduri">20. Moduri de afișare</a>
+  <div class="g">Lab 8 – Blinn, lumini</div>
+  <a href="#blinn">21. Blinn-Phong</a>
+  <a href="#punctiforme">22. Lumini punctiforme, atenuare</a>
+  <a href="#maps">23. Hărțile difuză și speculară</a>
+  <a href="#emisiv">24. Surse emisive (Navi, felinare)</a>
+  <a href="#spot">25. Lanterna (spot)</a>
+  <div class="g">Lab 9 – umbre</div>
+  <a href="#umbre">26. Shadow mapping</a>
+  <div class="g">Lab 10 – cubemap</div>
+  <a href="#skybox">27. Cerul (skybox procedural)</a>
+  <a href="#reflexii">28. Reflexii (nu sunt în proiect)</a>
+  <div class="g">Lab 11 – ceață, alpha, blending</div>
+  <a href="#ceata">29. Ceața</a>
+  <a href="#discard">30. Discard (alpha test)</a>
+  <a href="#blending">31. Blending (nori, ploaie)</a>
+  <div class="g">Efecte proprii (fără lab)</div>
+  <a href="#instancing">32. Pădurea: instancing + vânt</a>
+  <a href="#ploaie">33. Ploaia pe GPU</a>
+  <a href="#vreme">34. Vremea și fulgerul</a>
+  <a href="#tur">35. Turul de prezentare</a>
+  <a href="#coliziuni">36. Coliziunile</a>
+  <a href="#lac">37. Lacul</a>
+  <a href="#taste">Tabelul tastelor</a>
+</nav>
+
+<main>
+<h1 id="cum">Ghid de prezentare – Zelda_PG</h1>
+<p>Ghidul e scris pentru <b><code>presentation-branch</code></b>: fără music player, fără modul eco și fără stele, cu turul pe segmente drepte și cu lacul simplificat. Liniile de cod corespund versiunii curente de pe acest branch. Dacă modifici un fișier, numerele se pot decala cu câteva rânduri; numele funcției rămâne însă reperul sigur (<code>Ctrl+F</code> în Visual Studio).</p>
+<p>Fiecare concept e explicat în 4 pași:</p>
+<div class="step"><b>1. Ce este</b><div>ideea, fără cod;</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>fișierele și liniile, plus ce poți schimba acolo (viteze, unghiuri, culori);</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>logica și formulele;</div></div>
+<div class="step t"><b>4. Trasare</b><div>drumul complet prin cod, de la inițializare până la pixelul de pe ecran, linie cu linie.</div></div>
+<div class="note">Toate căile sunt relative la folderul proiectului <code>Zelda_PG/Zelda_PG/</code>. <code>main.cpp:96</code> = fișierul <code>main.cpp</code>, linia 96.</div>
+
+<h2 class="lab" id="harta">Harta: laborator → proiect</h2>
+<table>
+<tr><th>Lab</th><th>Subiect</th><th>Unde e în proiect</th><th>Capitole</th></tr>
+<tr><td>1</td><td>GLM</td><td>peste tot (matrici, vectori)</td><td>1</td></tr>
+<tr><td>3</td><td>Pipeline, shadere, primul program</td><td><code>initOpenGLWindow</code>, <code>Shader.cpp</code>, <code>main()</code></td><td>2–4</td></tr>
+<tr><td>4</td><td>VAO/VBO/EBO, atribute, uniforme</td><td><code>Mesh::setupMesh</code>, toate <code>glUniform*</code></td><td>5–7</td></tr>
+<tr><td>5</td><td>Transformări, cameră, proiecție</td><td><code>Camera.cpp</code>, <code>mouseCallback</code>, <code>getObjectMatrix</code></td><td>8–13</td></tr>
+<tr><td>6</td><td>Texturi, încărcarea modelelor, animație</td><td><code>Model3D.cpp</code>, <code>updateAnimations</code></td><td>14–16</td></tr>
+<tr><td>7</td><td>Iluminare Phong</td><td><code>basic.vert</code>, <code>blinnPhong()</code> din <code>basic.frag</code></td><td>17–20</td></tr>
+<tr><td>8</td><td>Blinn-Phong, lumini punctiforme, hărți</td><td><code>basic.frag</code>, <code>initUniforms</code>, <code>renderScene</code></td><td>21–25</td></tr>
+<tr><td>9</td><td>Shadow mapping</td><td><code>initFBO</code>, <code>computeLightSpaceTrMatrix</code>, <code>depthMap.*</code>, <code>computeShadow</code></td><td>26</td></tr>
+<tr><td>10</td><td>Cubemap, reflexii</td><td>cer procedural (<code>SkyBox</code>, <code>skybox.*</code>); reflexii: nu</td><td>27–28</td></tr>
+<tr><td>11</td><td>Ceață, discard, blending</td><td><code>basic.frag</code>, nori, ploaie</td><td>29–31</td></tr>
+</table>
+
+<h2 class="lab" id="cadru">Un cadru, de la pornire la ecran (vederea de ansamblu)</h2>
+<pre><code>main()                                   main.cpp:1648
+ ├─ initOpenGLWindow()  fereastră + context OpenGL 4.1 + callback-uri    :742
+ ├─ initOpenGLState()   depth test, culling, sRGB                        :797
+ ├─ initModels()        OBJ-uri, pădure, coliziuni, obiecte selectabile  :811
+ ├─ initShaders()       6 programe de shader                             :962
+ ├─ initUniforms()      proiecție, lumini, atenuare, unitatea umbrei     :1019
+ ├─ initFBO()           framebuffer-ul hărții de umbre                   :973
+ └─ while (fereastra e deschisă)                                         :1688
+      ├─ updateTiming()       deltaTime, FPS în titlu                    :1618
+      ├─ processMovement()    WASD, obiectul selectat, coliziuni         :695
+      ├─ updateAnimations()   pale, ploaie, fulger, felinare, Navi, tur  :1102
+      ├─ renderScene()                                                   :1266
+      │    ├─ trecerea 1: harta de umbre (din soare)                     :1269-1282
+      │    ├─ trecerea 2: scena din cameră, cu lumini + umbre + ceață    :1285-1345
+      │    ├─ munți, lac                                                 :1350-1364
+      │    ├─ cer → nori (blending) → surse emisive → cutii → ploaie     :1366-1546
+      ├─ drawOverlay()        textul 2D                                  :1548
+      ├─ glfwPollEvents()     → keyboardCallback / mouseCallback
+      └─ glfwSwapBuffers()    imaginea terminată apare pe ecran
+ cleanup()                                                               :1637</code></pre>
+
+<!-- ================================================================ -->
+<h2 class="lab">Lab 1 – GLM</h2>
+
+<section class="c" id="glm"><h3>1. GLM: vectori și matrici</h3>
+<div class="step"><b>1. Ce este</b><div>Biblioteca de matematică pentru grafică: <code>vec2/3/4</code>, <code>mat3/mat4</code> și funcții pentru transformări. Numele sunt aceleași ca în GLSL, deci același cod matematic se scrie la fel în C++ și în shader.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>Include-urile la <code>main.cpp:25-28</code> (<code>glm.hpp</code>, <code>matrix_transform</code>, <code>matrix_inverse</code>, <code>type_ptr</code>). Se folosește peste tot.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>
+<table>
+<tr><th>Funcție</th><th>Ce face</th><th>Exemplu în proiect</th></tr>
+<tr><td><code>translate / rotate / scale</code></td><td>matrici de transformare</td><td><code>getObjectMatrix</code>, <code>main.cpp:1045</code></td></tr>
+<tr><td><code>lookAt(ochi, țintă, sus)</code></td><td>matricea view</td><td><code>Camera.cpp:19</code></td></tr>
+<tr><td><code>perspective / ortho</code></td><td>matricea de proiecție</td><td><code>main.cpp:414</code>, <code>main.cpp:1015</code></td></tr>
+<tr><td><code>normalize, cross, dot, length</code></td><td>direcții, perpendiculare, cosinus, distanțe</td><td><code>Camera.cpp:47-48</code></td></tr>
+<tr><td><code>inverseTranspose</code></td><td>matricea normalelor</td><td><code>main.cpp:1169</code></td></tr>
+<tr><td><code>value_ptr</code></td><td>pointer la float-uri, pentru <code>glUniform*</code></td><td>toate uniformele</td></tr>
+<tr><td><code>radians</code></td><td>grade → radiani (funcțiile trigonometrice lucrează în radiani)</td><td><code>Camera.cpp:43</code></td></tr>
+</table>
+<b>Ordinea înmulțirii:</b> <code>A * B * v</code> aplică întâi B, apoi A (de la dreapta la stânga). <b>w = 1</b> înseamnă punct (se translatează), <b>w = 0</b> înseamnă direcție (doar se rotește).</div></div>
+<div class="step t"><b>4. Trasare</b><div>Nu are un drum propriu: e „limba” în care sunt scrise toate celelalte capitole.</div></div>
+</section>
+
+<!-- ================================================================ -->
+<h2 class="lab">Lab 3 – pipeline-ul programabil</h2>
+
+<section class="c" id="fereastra"><h3>2. Fereastra și contextul OpenGL</h3>
+<div class="step"><b>1. Ce este</b><div><b>GLFW</b> creează fereastra și citește tastatura și mouse-ul. <b>Contextul OpenGL</b> e „sesiunea” prin care vorbim cu placa video. <b>GLEW</b> încarcă adresele funcțiilor OpenGL moderne (pe Windows nu sunt disponibile direct).</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>initOpenGLWindow()</code>, <code>main.cpp:742-795</code>. Dimensiunea ferestrei: <code>main.cpp:46-47</code> (1280×720). F11 (fullscreen): <code>toggleFullscreen</code>, <code>main.cpp:483</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>Cerem explicit OpenGL <b>4.1 core</b> (fără funcțiile vechi, cu pipeline fix): de aceea toate shaderele încep cu <code>#version 410 core</code>. Înregistrăm funcțiile pe care GLFW le va apela la evenimente (callback-uri).</div></div>
+<div class="step t"><b>4. Trasare</b><div><ol class="trace">
+<li><code>main.cpp:744</code> <code>glfwInit()</code> pornește GLFW.</li>
+<li><code>main.cpp:749-752</code> hint-uri: versiunea 4.1, profilul core.</li>
+<li><code>main.cpp:758</code> <code>GLFW_SRGB_CAPABLE</code>: framebuffer cu conversie gamma; <code>:761</code> <code>GLFW_SAMPLES 4</code>: antialiasing.</li>
+<li><code>main.cpp:763</code> <code>glfwCreateWindow(1280, 720, "Zelda_PG")</code>.</li>
+<li><code>main.cpp:770-773</code> callback-urile: resize, tastatură, mouse; cursorul ascuns și capturat.</li>
+<li><code>main.cpp:775</code> <code>glfwMakeContextCurrent</code>: de acum, apelurile <code>gl*</code> merg în fereastra asta.</li>
+<li><code>main.cpp:777</code> <code>glfwSwapInterval(1)</code>: V-Sync.</li>
+<li><code>main.cpp:781-782</code> <code>glewInit()</code>: funcțiile OpenGL devin utilizabile.</li>
+<li><code>main.cpp:792</code> <code>glfwGetFramebufferSize</code> → <code>retina_width/height</code>, dimensiunea reală în pixeli, folosită de <code>glViewport</code>.</li>
+</ol></div></div>
+</section>
+
+<section class="c" id="shader"><h3>3. Shaderele și clasa Shader</h3>
+<div class="step"><b>1. Ce este</b><div>Un <b>shader</b> e un program mic care rulează pe placa video. <b>Vertex shader-ul</b> rulează o dată pentru fiecare vârf și decide unde ajunge pe ecran. <b>Fragment shader-ul</b> rulează o dată pentru fiecare pixel acoperit de un triunghi și decide culoarea lui. Între ele, GPU-ul <b>rasterizează</b> triunghiurile și <b>interpolează</b> valorile <code>out</code> din vertex shader în valorile <code>in</code> din fragment shader.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>Shader.cpp</code> (din lab, neschimbat). Programele sunt încărcate în <code>initShaders()</code>, <code>main.cpp:962-969</code>. Fișierele sunt în <code>shaders/</code>:
+<table>
+<tr><th>Program</th><th>Fișiere</th><th>Pentru ce</th></tr>
+<tr><td><code>myCustomShader</code></td><td>basic.vert / basic.frag</td><td>tot ce e iluminat: sat, modele, copaci, nori, lac</td></tr>
+<tr><td><code>lightShader</code></td><td>light.vert / light.frag</td><td>surse emisive: Navi, sticla felinarelor, cutiile de debug</td></tr>
+<tr><td><code>depthMapShader</code></td><td>depthMap.vert / depthMap.frag</td><td>trecerea de umbre</td></tr>
+<tr><td><code>skyboxShader</code></td><td>skybox.vert / skybox.frag</td><td>cerul</td></tr>
+<tr><td><code>rainShader</code></td><td>rain.vert / rain.frag</td><td>ploaia</td></tr>
+<tr><td><code>textShader</code></td><td>text.vert / text.frag</td><td>textul 2D</td></tr>
+</table></div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>Shaderele sunt fișiere text, compilate <b>la rulare</b> de driverul plăcii video. O greșeală de sintaxă nu oprește build-ul din Visual Studio: apare abia la pornire, în consolă, ca <code>Shader compilation error</code>, iar obiectele desenate cu acel shader lipsesc.</div></div>
+<div class="step t"><b>4. Trasare</b> (<code>Shader::loadShader</code>)<div><ol class="trace">
+<li><code>Shader.cpp:64</code> <code>readShaderFile</code> citește tot fișierul <code>.vert</code> într-un string.</li>
+<li><code>Shader.cpp:67-69</code> <code>glCreateShader(GL_VERTEX_SHADER)</code> → <code>glShaderSource</code> → <code>glCompileShader</code>.</li>
+<li><code>Shader.cpp:71</code> <code>shaderCompileLog</code> afișează erorile (<code>glGetShaderInfoLog</code>).</li>
+<li><code>Shader.cpp:74-81</code> același lucru pentru <code>.frag</code>.</li>
+<li><code>Shader.cpp:84-87</code> <code>glCreateProgram</code> → <code>glAttachShader</code> ×2 → <code>glLinkProgram</code>: cele două devin un program, iar <code>out</code>-urile vertex shader-ului sunt legate de <code>in</code>-urile fragment shader-ului, după nume.</li>
+<li><code>Shader.cpp:96</code> <code>useShaderProgram()</code> = <code>glUseProgram</code>: de acum desenăm cu el.</li>
+</ol></div></div>
+</section>
+
+<section class="c" id="bucla"><h3>4. Bucla de randare</h3>
+<div class="step"><b>1. Ce este</b><div>Un program grafic redesenează toată scena de zeci de ori pe secundă. Fiecare trecere prin buclă = un <b>cadru</b> (frame).</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>main()</code>, <code>main.cpp:1648</code>; bucla e la <code>main.cpp:1688-1697</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><b>Double buffering:</b> desenăm într-un buffer ascuns (back buffer), iar la final <code>glfwSwapBuffers</code> îl schimbă cu cel afișat. Așa nu se vede niciodată o imagine pe jumătate desenată.</div></div>
+<div class="step t"><b>4. Trasare</b><div><ol class="trace">
+<li><code>main.cpp:1650-1659</code> inițializările, în ordinea din lab.</li>
+<li><code>main.cpp:1686</code> pornește cronometrul (<code>lastFrameTime</code>).</li>
+<li><code>main.cpp:1689</code> <code>updateTiming</code> → <code>:1690</code> <code>processMovement</code> → <code>:1691</code> <code>updateAnimations</code> → <code>:1692</code> <code>renderScene</code> → <code>:1693</code> <code>drawOverlay</code>.</li>
+<li><code>main.cpp:1695</code> <code>glfwPollEvents</code>: GLFW apelează callback-urile pentru tastele apăsate între timp.</li>
+<li><code>main.cpp:1696</code> <code>glfwSwapBuffers</code>: cadrul apare pe ecran.</li>
+<li><code>main.cpp:1699</code> <code>cleanup()</code> (<code>:1637</code>): șterge bufferele și FBO-ul, închide fereastra.</li>
+</ol></div></div>
+</section>
+
+<!-- ================================================================ -->
+<h2 class="lab">Lab 4 – atribute, buffere, uniforme</h2>
+
+<section class="c" id="vao"><h3>5. VAO / VBO / EBO și atributele de vârf</h3>
+<div class="step"><b>1. Ce este</b><div><b>VBO</b> (Vertex Buffer Object) = memorie pe placa video cu vârfurile: poziție, normală, UV. <b>EBO</b> (Element Buffer Object) = lista de indici: ce vârfuri formează fiecare triunghi, ca un vârf comun să nu fie copiat de mai multe ori. <b>VAO</b> (Vertex Array Object) = „rețeta” care ține minte ce VBO și EBO folosim și cum se citesc atributele. La desenare legi doar VAO-ul.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>Mesh::setupMesh()</code>, <code>Mesh.cpp:73-100</code>. Vârful (<code>struct Vertex</code>: Position, Normal, TexCoords) e în <code>Mesh.hpp</code>. Locațiile se potrivesc cu <code>basic.vert:3-5</code>. Alte exemple de VAO făcute de mână: cutia de selecție (<code>main.cpp:952-959</code>), ploaia (<code>Rain.cpp:16-23</code>), cerul (<code>SkyBox.cpp</code>).</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><code>glVertexAttribPointer(locație, nr_componente, tip, normalizat, <b>stride</b>, <b>offset</b>)</code>:
+<ul><li><b>stride</b> = <code>sizeof(Vertex)</code>, câți octeți sari până la vârful următor;</li>
+<li><b>offset</b> = unde începe atributul în interiorul unui vârf (<code>offsetof(Vertex, Normal)</code>).</li></ul>
+Locația 0 = poziția, 1 = normala, 2 = UV. În shader: <code>layout(location=0) in vec3 vPosition;</code>.</div></div>
+<div class="step t"><b>4. Trasare</b><div><ol class="trace">
+<li><code>Model3D.cpp</code> construiește <code>vertices</code> și <code>indices</code> din OBJ, apoi <code>Model3D.cpp:196</code> creează <code>gps::Mesh(...)</code>.</li>
+<li>Constructorul (<code>Mesh.cpp:18-26</code>) apelează <code>setupMesh()</code>.</li>
+<li><code>Mesh.cpp:76-78</code> <code>glGenVertexArrays</code>, <code>glGenBuffers</code> ×2.</li>
+<li><code>Mesh.cpp:80</code> <code>glBindVertexArray(VAO)</code>: de aici, setările se salvează în VAO.</li>
+<li><code>Mesh.cpp:82-83</code> VBO ← vârfurile (<code>glBufferData</code>, <code>GL_STATIC_DRAW</code>: nu se mai schimbă).</li>
+<li><code>Mesh.cpp:85-86</code> EBO ← indicii.</li>
+<li><code>Mesh.cpp:90-97</code> cele 3 atribute: 0 poziție (3 float), 1 normală (3 float), 2 UV (2 float).</li>
+<li>La desenare: <code>Mesh.cpp:57</code> <code>glBindVertexArray</code> → <code>:61</code> <code>glDrawElements(GL_TRIANGLES, nrIndici, ...)</code>.</li>
+<li>În GPU, fiecare vârf ajunge în <code>basic.vert</code> ca <code>vPosition / vNormal / vTexCoords</code>.</li>
+</ol></div></div>
+</section>
+
+<section class="c" id="uniforme"><h3>6. Uniformele</h3>
+<div class="step"><b>1. Ce este</b><div>Variabile trimise din C++ în shader, <b>la fel pentru toate vârfurile și pixelii</b> dintr-o desenare: matrici, culori de lumină, comutatoare (0/1).</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>O dată, la pornire: <code>initUniforms()</code>, <code>main.cpp:1019-1042</code>. La fiecare cadru: <code>renderScene()</code>, <code>main.cpp:1308-1339</code>. Pentru fiecare obiect: <code>setModel()</code>, <code>main.cpp:1166</code>. Pentru fiecare mesh (material): <code>Mesh.cpp:38-55</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><pre><code>glUseProgram(prog);                                 // 1. programul activ
+GLint loc = glGetUniformLocation(prog, "fogDensity"); // 2. adresa, după NUME
+glUniform1f(loc, 0.0055f);                          // 3. valoarea</code></pre>
+Numele trebuie să fie <b>identic</b> cu cel din shader. Dacă greșești o literă, <code>glGetUniformLocation</code> întoarce −1 și apelul e ignorat <b>fără nicio eroare</b>. La fel dacă uniforma e declarată, dar nefolosită în shader (compilatorul o elimină). Tablourile (cele 13 lumini) se trimit dintr-o dată: <code>glUniform3fv(loc, 13, ...)</code> (<code>main.cpp:1325</code>).</div></div>
+<div class="step t"><b>4. Trasare</b> (exemplu: tasta H, umbre on/off)<div><ol class="trace">
+<li><code>main.cpp:65</code> <code>bool shadowsEnabled = true;</code></li>
+<li><code>main.cpp:546-548</code> H → <code>shadowsEnabled = !shadowsEnabled</code>.</li>
+<li><code>main.cpp:1330</code> <code>glUniform1i(..."shadowsEnabled"..., shadowsEnabled ? 1 : 0)</code>.</li>
+<li><code>basic.frag:61</code> <code>uniform int shadowsEnabled;</code></li>
+<li><code>basic.frag:242</code> <code>shadow = (shadowsEnabled == 1) ? computeShadow(...) : 0.0;</code></li>
+</ol>Toate tastele „toggle” urmează exact aceste 5 locuri.</div></div>
+</section>
+
+<section class="c" id="stare"><h3>7. Depth test și back-face culling</h3>
+<div class="step"><b>1. Ce este</b><div><b>Depth test</b>: pentru fiecare pixel se reține adâncimea celui mai apropiat obiect desenat până acum; un pixel nou mai îndepărtat e aruncat. Așa obiectele din spate nu se văd prin cele din față, indiferent de ordinea desenării. <b>Back-face culling</b>: triunghiurile văzute din spate nu se desenează (la un obiect închis nu se văd oricum), deci se lucrează de două ori mai puțin.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>initOpenGLState()</code>, <code>main.cpp:797-809</code>. Culling-ul e oprit temporar pentru modelele Sketchfab (păr, aripi, fețe simple) la <code>main.cpp:1210</code> și repornit la <code>:1247</code>; tot așa pentru copaci (<code>:1258-1262</code>), cer, apă, nori, ploaie.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>„Față” = triunghiul ale cărui vârfuri apar în ordine <b>trigonometrică</b> (CCW) pe ecran (<code>glFrontFace(GL_CCW)</code>). <code>glDepthFunc(GL_LESS)</code>: trece pixelul mai apropiat. <code>glClear(GL_DEPTH_BUFFER_BIT)</code> (<code>main.cpp:1288</code>) resetează adâncimea la 1 (cel mai departe) la fiecare cadru. Când culling-ul e oprit, partea din spate are normala întoarsă spre interior; <code>basic.frag:183-184</code> o inversează (<code>gl_FrontFacing</code>) ca să nu rămână neagră.</div></div>
+<div class="step t"><b>4. Trasare</b><div><ol class="trace">
+<li><code>main.cpp:801</code> <code>glEnable(GL_DEPTH_TEST)</code>, <code>:802</code> <code>GL_LESS</code>.</li>
+<li><code>main.cpp:803-805</code> culling pe fețele spate, fața = CCW.</li>
+<li><code>main.cpp:807</code> <code>GL_FRAMEBUFFER_SRGB</code> (cap. 15).</li>
+<li>Fiecare cadru: <code>main.cpp:1288</code> clear → desenare → GPU-ul face testul automat pentru fiecare pixel.</li>
+</ol></div></div>
+</section>
+
+<!-- ================================================================ -->
+<h2 class="lab">Lab 5 – transformări, cameră, proiecție</h2>
+
+<section class="c" id="camera"><h3>8. Camera</h3>
+<div class="step"><b>1. Ce este</b><div>Camera nu există fizic în OpenGL. „Camera” = o matrice <b>view</b> care mută și rotește <b>toată lumea</b> astfel încât ochiul să ajungă în origine, privind spre −Z. Clasa <code>Camera</code> ține minte poziția, ținta și direcțiile (înainte, dreapta, sus) și produce această matrice.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>
+<table>
+<tr><th>Ce vrei să schimbi</th><th>Unde</th></tr>
+<tr><td>Poziția de start și direcția inițială</td><td><code>main.cpp:96-99</code> (poarta satului, la 1,7 m, privind spre fântână)</td></tr>
+<tr><td>Unghiurile inițiale (trebuie să corespundă direcției de start)</td><td><code>main.cpp:107-108</code> (<code>yaw = -90</code> = spre −Z)</td></tr>
+<tr><td>Viteza normală / cu Shift (m/s)</td><td><code>main.cpp:102-103</code> (4 și 12)</td></tr>
+<tr><td>Sensibilitatea mouse-ului</td><td><code>main.cpp:109</code> (0.1)</td></tr>
+<tr><td><b>FOV</b> (unghiul de vedere), near / far</td><td><code>main.cpp:414</code>, <code>glm::perspective(glm::radians(<b>45.0f</b>), aspect, <b>0.1f</b>, <b>1000.0f</b>)</code></td></tr>
+<tr><td>Mișcarea (înainte, lateral, sus)</td><td><code>Camera.cpp:23-35</code></td></tr>
+<tr><td>Rotirea</td><td><code>Camera.cpp:40-50</code></td></tr>
+<tr><td>Matricea view</td><td><code>Camera.cpp:16-20</code></td></tr>
+<tr><td>Tastele WASD / Space / Ctrl / Shift</td><td><code>main.cpp:727-732</code></td></tr>
+</table></div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>
+<b>Mișcarea</b> (<code>Camera.cpp:23</code>): W adaugă <code>front · viteză</code> la poziție, D adaugă <code>right · viteză</code>, Space adaugă <code>up · viteză</code>. <b>Ținta se mută cu același offset</b> (<code>:34</code>), deci direcția de privire nu se schimbă când mergi. Pentru că <code>front</code> include și înclinarea în sus/jos, W cu privirea în sus te ridică: e o cameră liberă (freecam), nu un personaj care merge pe sol.<br>
+<b>Direcția „dreapta”</b> = <code>cross(front, up)</code>: produsul vectorial dă un vector perpendicular pe ambele.<br>
+<b>View</b> = <code>lookAt(poziție, țintă, sus)</code>.<br>
+<b>Viteza</b>: <code>speed = cameraSpeed · deltaTime</code> (<code>main.cpp:726</code>), deci 4 metri pe <b>secundă</b>, indiferent de FPS (cap. 11).</div></div>
+<div class="step t"><b>4. Trasare</b> (de la pornire până la pixel)<div><ol class="trace">
+<li><code>main.cpp:96-99</code> obiectul global <code>myCamera</code> e construit înainte de <code>main()</code>.</li>
+<li><code>Camera.cpp:6-13</code> constructorul: salvează poziția, ținta și sus; calculează <code>front = normalize(țintă − poziție)</code> și <code>right = cross(front, up)</code>.</li>
+<li>Utilizatorul ține W apăsat → <code>keyboardCallback</code> (<code>main.cpp:646</code>) pune <code>pressedKeys[W] = true</code>.</li>
+<li>La fiecare cadru, <code>processMovement</code>: <code>main.cpp:725</code> salvează poziția veche (pentru coliziuni) → <code>:726</code> calculează viteza cu deltaTime → <code>:727</code> <code>myCamera.move(MOVE_FORWARD, speed)</code>.</li>
+<li><code>Camera.cpp:26</code> <code>offset = front · speed</code> → <code>:33-34</code> poziția și ținta += offset.</li>
+<li><code>main.cpp:736-739</code> coliziuni: dacă noua poziție e într-un obstacol, <code>setPosition</code> o corectează (cap. 36).</li>
+<li><code>renderScene</code>, <code>main.cpp:1291-1294</code>: <code>view = myCamera.getViewMatrix()</code> (sau camera turului, dacă rulează turul).</li>
+<li><code>main.cpp:1310</code> <code>glUniformMatrix4fv("view")</code> → shaderul.</li>
+<li><code>basic.vert:49</code> <code>fPosEye = view * worldPos</code> → <code>:56</code> <code>gl_Position = projection * fPosEye</code>: vârful ajunge pe ecran, văzut din noua poziție.</li>
+</ol></div></div>
+<div class="note q"><b>Întrebare probabilă:</b> „De ce se mută și ținta, nu doar poziția?” Ca direcția <code>țintă − poziție</code> să rămână aceeași; altfel camera s-ar întoarce spre ținta veche în timp ce mergi.</div>
+</section>
+
+<section class="c" id="mouse"><h3>9. Mouse-ul: yaw și pitch</h3>
+<div class="step"><b>1. Ce este</b><div><b>Yaw</b> = rotația stânga–dreapta (în jurul axei Y). <b>Pitch</b> = rotația sus–jos. Din cele două unghiuri se calculează direcția de privire.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>mouseCallback</code>, <code>main.cpp:652-681</code>; <code>Camera::rotate</code>, <code>Camera.cpp:40-50</code>. Tasta M eliberează sau capturează cursorul (<code>main.cpp:635</code>).</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>Coordonate sferice:
+<pre><code>front.x = cos(yaw) · cos(pitch)
+front.y = sin(pitch)
+front.z = sin(yaw) · cos(pitch)</code></pre>
+Pitch-ul e limitat la ±89° (<code>main.cpp:677-678</code>): la 90°, <code>front</code> ar deveni paralel cu „sus”, <code>cross(front, up)</code> ar fi zero, iar camera s-ar răsturna. <code>yoffset = lastY − ypos</code> e inversat pentru că pe ecran y crește în jos.</div></div>
+<div class="step t"><b>4. Trasare</b><div><ol class="trace">
+<li><code>main.cpp:772</code> callback-ul e înregistrat; <code>:773</code> cursorul e ascuns și blocat în fereastră.</li>
+<li>Mouse-ul se mișcă → GLFW apelează <code>mouseCallback(x, y)</code> în <code>glfwPollEvents</code>.</li>
+<li><code>main.cpp:660-664</code> prima mișcare doar memorează poziția (altfel camera ar „sări”).</li>
+<li><code>main.cpp:666-669</code> diferența față de poziția anterioară × sensibilitate.</li>
+<li><code>main.cpp:671-672</code> <code>yaw += xoffset; pitch += yoffset;</code></li>
+<li><code>main.cpp:680</code> <code>myCamera.rotate(pitch, yaw)</code> → <code>Camera.cpp:43-49</code> noul front, noul right, <code>țintă = poziție + front</code>.</li>
+<li>La cadrul următor, <code>getViewMatrix</code> folosește noua țintă (vezi trasarea camerei).</li>
+</ol></div></div>
+</section>
+
+<section class="c" id="proiectie"><h3>10. Proiecția și redimensionarea</h3>
+<div class="step"><b>1. Ce este</b><div>Matricea de <b>proiecție</b> transformă spațiul 3D al camerei în imaginea 2D. <b>Perspectiva</b> face obiectele îndepărtate mai mici (ca ochiul). <b>Ortografica</b> păstrează mărimile (folosită pentru umbre, cap. 26).</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>updateProjection()</code>, <code>main.cpp:410-421</code>; <code>windowResizeCallback</code>, <code>main.cpp:425-431</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><code>perspective(FOV 45°, aspect = lățime/înălțime, near 0.1, far 1000)</code>. Tot ce e mai aproape de 0,1 m sau mai departe de 1000 m nu se desenează. Aspectul trebuie recalculat când se schimbă fereastra (inclusiv la F11), altfel imaginea se turtește. Un FOV mai mare (de exemplu 70°) arată mai mult din scenă, dar deformează marginile.</div></div>
+<div class="step t"><b>4. Trasare</b><div><ol class="trace">
+<li><code>main.cpp:1020</code> <code>initUniforms</code> → <code>updateProjection()</code>.</li>
+<li><code>main.cpp:414</code> calculul matricei.</li>
+<li><code>main.cpp:416-419</code> trimisă la <code>basic</code> și la <code>light</code> (cerul și ploaia o primesc separat, la desenare).</li>
+<li>Resize / F11 → <code>main.cpp:425</code> callback-ul → <code>:429</code> <code>glViewport</code> pe noua dimensiune → <code>:430</code> <code>updateProjection()</code>.</li>
+<li><code>basic.vert:56</code> <code>gl_Position = projection * fPosEye</code>.</li>
+</ol></div></div>
+</section>
+
+<section class="c" id="input"><h3>11. Tastatura și deltaTime</h3>
+<div class="step"><b>1. Ce este</b><div>Două feluri de input: <b>comutatoare</b> (o apăsare = schimbă o stare: L, H, F...) și <b>acțiuni continue</b> (cât ții tasta: WASD, săgețile). <b>deltaTime</b> = câte secunde au trecut de la cadrul anterior.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>Comutatoarele: <code>keyboardCallback</code>, <code>main.cpp:515-647</code> (<code>switch</code>-ul de la <code>:520</code>). Tabloul tastelor ținute: <code>main.cpp:114</code>, actualizat la <code>:644-649</code>. Acțiunile continue: <code>processMovement</code>, <code>main.cpp:695-740</code>. deltaTime: <code>updateTiming</code>, <code>main.cpp:1618-1622</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><code>deltaTime = acum − momentulCadruluiAnterior</code>. Orice mișcare se scrie <code>distanță = viteză · deltaTime</code>. La 60 FPS, deltaTime ≈ 0,0167 s; la 144 FPS ≈ 0,0069 s. Pasul pe cadru e diferit, dar distanța pe secundă e aceeași.</div></div>
+<div class="step t"><b>4. Trasare</b><div><ol class="trace">
+<li><code>main.cpp:1619-1621</code> deltaTime, la începutul fiecărui cadru.</li>
+<li><code>main.cpp:1624-1634</code> FPS-ul, scris în titlul ferestrei de două ori pe secundă.</li>
+<li>Tasta apăsată → <code>keyboardCallback</code> → <code>main.cpp:646</code> <code>pressedKeys[key] = true</code>; la eliberare, <code>false</code>.</li>
+<li><code>processMovement</code> citește <code>pressedKeys</code> și înmulțește tot cu deltaTime (camera <code>:726</code>, obiectul selectat <code>:707-722</code>).</li>
+</ol></div></div>
+</section>
+
+<section class="c" id="trs"><h3>12. Transformări T·R·S și obiectele selectabile</h3>
+<div class="step"><b>1. Ce este</b><div>Matricea <b>model</b> așază un obiect în lume: <b>S</b>calare, apoi <b>R</b>otație, apoi <b>T</b>ranslație. Obiectele selectabile (Link, moara, personajele, tarabele) pot fi mutate, rotite și scalate din taste: cerința de 2p din barem.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>struct SceneObject</code> <code>main.cpp:216-224</code> (nume, model, poziție, rotație, scală + valorile de start); lista <code>sceneObjects</code> <code>:226</code>, umplută în <code>initModels</code> <code>:894-923</code>. Matricea: <code>getObjectMatrix</code> <code>main.cpp:1045-1049</code>. Tastele: O <code>:606</code>, Backspace <code>:612</code>, săgeți / PgUp / PgDn / Q / E / Z / X în <code>processMovement</code> <code>:702-722</code>. Cutia galbenă: <code>main.cpp:1498-1508</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><pre><code>m = translate(I, poziție);                  // T
+m = rotate(m, radians(rotY), vec3(0,1,0));  // T·R
+m = scale(m, vec3(scală));                  // T·R·S  → aplicat vârfului: întâi S, apoi R, apoi T</code></pre>
+De ce ordinea asta: dacă ai translata întâi și abia apoi ai roti, obiectul s-ar roti în jurul <b>originii lumii</b> (ar orbita fântâna), nu în jurul lui însuși.<br>
+<b>Translația relativă la cameră</b> (<code>:707-708</code>): <code>forward = (cos yaw, 0, sin yaw)</code> (direcția privirii, pe sol), <code>right = (−forward.z, 0, forward.x)</code>. Săgeata sus mută obiectul „de la tine în colo”.<br>
+<b>Scalarea multiplicativă</b> (<code>:720-722</code>): <code>scale *= 1.5<sup>deltaTime</sup></code>, deci ×1,5 pe secundă, la orice mărime; limitată la 0,2–5.</div></div>
+<div class="step t"><b>4. Trasare</b> (O, apoi săgeata sus pe Link)<div><ol class="trace">
+<li><code>main.cpp:894</code> Link intră în listă: poziția <code>LINK_POSITION</code> (<code>:129</code>), rotație 0, scală 1.</li>
+<li>Tasta O → <code>main.cpp:606-611</code> <code>selectedObject</code> trece la următorul (−1 = nimic).</li>
+<li>Săgeata sus ținută → <code>processMovement</code> <code>:703</code> ia obiectul selectat → <code>:710</code> <code>position += forward · move</code>.</li>
+<li>Același cadru, <code>drawObjects</code> → <code>main.cpp:1229-1232</code> <code>sendModel(getObjectMatrix(Link))</code> → <code>:1046-1048</code> T·R·S.</li>
+<li><code>setModel</code> <code>:1166-1171</code>: uniformele <code>model</code> și <code>normalMatrix</code>.</li>
+<li><code>basic.vert:43</code> <code>worldPos = model * vPosition</code>. Umbra urmează automat, pentru că <code>drawObjects</code> e apelată și în trecerea de umbre.</li>
+<li><code>main.cpp:1498-1508</code> cutia galbenă: <code>getObjectMatrix(o) · T(min) · S(max − min)</code> aplicat cubului unitate, desenat cu <code>GL_LINES</code>.</li>
+<li>Backspace (<code>:612</code>) copiază înapoi valorile de start.</li>
+</ol></div></div>
+</section>
+
+<section class="c" id="ierarhie"><h3>13. Ierarhia de transformări: palele morii, aripile lui Navi</h3>
+<div class="step"><b>1. Ce este</b><div>O piesă care se rotește în jurul <b>propriului ax</b> (palele) și care, în plus, urmează un „părinte” (corpul morii). Dacă muți, rotești sau scalezi moara, palele vin cu ea și continuă să se rotească corect.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>Pivotul și axa palelor (calculate de <code>scripts/export_windmill.py</code>): <code>main.cpp:203-204</code>. Unghiul: <code>main.cpp:1106</code>. Matricea: <code>main.cpp:1220-1226</code>. Aripile lui Navi: <code>main.cpp:1469-1475</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><code>rotate</code> rotește mereu în jurul originii. Ca să rotești în jurul pivotului P: (1) muți P în origine, (2) rotești, (3) îl duci înapoi, (4) aplici matricea părintelui:
+<pre><code>bladesModel = windmillModel        // 4. unde e moara
+            * translate(P)         // 3. pivotul înapoi
+            * rotate(unghi, axa)   // 2. rotația
+            * translate(-P);       // 1. pivotul în origine</code></pre></div></div>
+<div class="step t"><b>4. Trasare</b><div><ol class="trace">
+<li><code>main.cpp:1106</code> <code>bladesAngle += windSpeed · 0.8 · deltaTime</code> (vântul cu +/−, <code>:625-634</code>).</li>
+<li><code>main.cpp:1217-1219</code> matricea corpului = <code>getObjectMatrix(moara)</code>, desenat.</li>
+<li><code>main.cpp:1220-1223</code> matricea palelor pornește de la matricea corpului.</li>
+<li><code>main.cpp:1224-1225</code> trimisă și desenată; în trecerea de umbre la fel, deci umbra palelor se rotește.</li>
+</ol></div></div>
+</section>
+
+<!-- ================================================================ -->
+<h2 class="lab">Lab 6 – modele, texturi, animație</h2>
+
+<section class="c" id="model"><h3>14. Model3D: încărcarea unui OBJ</h3>
+<div class="step"><b>1. Ce este</b><div><b>OBJ</b> = fișier text cu vârfuri (<code>v</code>), normale (<code>vn</code>), coordonate de textură (<code>vt</code>) și fețe (<code>f</code>). <b>MTL</b> = materialele: culori (Ka, Kd, Ks) și texturi (<code>map_Kd</code>, <code>map_Ks</code>). <code>Model3D</code> le citește (cu tinyobjloader) și creează câte un <code>Mesh</code> pentru fiecare obiect din fișier.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>Încărcările: <code>initModels</code>, <code>main.cpp:811-853</code>. <code>Model3D.cpp</code>: <code>LoadModel</code> <code>:17</code>, <code>ReadOBJ</code> <code>:62</code>, desenarea <code>:23-27</code>, cutia de încadrare <code>:133-134</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><code>LoadModel("models/x/x.obj", "models/x/")</code>: al doilea parametru e folderul în care se caută MTL-ul și texturile. Fiecare vârf al fiecărei fețe e citit prin indicii lui (poziție, normală, UV), devine un <code>gps::Vertex</code> și e adăugat în <code>vertices</code>/<code>indices</code>. Texturile din MTL se încarcă și primesc un tip (<code>"diffuseTexture"</code>, <code>"specularTexture"</code>) care e chiar <b>numele uniformei</b> din shader.</div></div>
+<div class="step t"><b>4. Trasare</b><div><ol class="trace">
+<li><code>main.cpp:826</code> <code>windmillBody.LoadModel(...)</code> → <code>Model3D.cpp:17-19</code> → <code>ReadOBJ</code>.</li>
+<li><code>Model3D.cpp:71</code> <code>tinyobj::LoadObj</code> citește OBJ + MTL.</li>
+<li><code>Model3D.cpp:~103-150</code> bucla peste fețe și vârfuri: poziție, normală, UV → <code>Vertex</code>; actualizează min/max (<code>:133-134</code>).</li>
+<li><code>Model3D.cpp:175-193</code> <code>diffuse_texname</code> / <code>specular_texname</code> → <code>LoadTexture</code> (cap. 15).</li>
+<li><code>Model3D.cpp:196</code> <code>meshes.push_back(gps::Mesh(...))</code> → <code>setupMesh</code> (cap. 5).</li>
+<li>La desenare: <code>Model3D::Draw</code> <code>:23</code> → <code>Mesh::Draw</code> pentru fiecare mesh (<code>Mesh.cpp:33</code>): material, texturi, <code>glDrawElements</code>.</li>
+</ol></div></div>
+</section>
+
+<section class="c" id="texturi"><h3>15. Texturile</h3>
+<div class="step"><b>1. Ce este</b><div>O imagine „lipită” pe un model. Fiecare vârf are coordonate <b>UV</b> (0..1) care spun ce punct din imagine îi corespunde; între vârfuri, UV-urile se interpolează.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>Model3D::ReadTextureFromFile</code>, <code>Model3D.cpp:241-288</code>. Cache-ul (aceeași imagine nu se încarcă de două ori): <code>Model3D.cpp:9</code> și <code>:219-235</code>. Legarea la desenare: <code>Mesh.cpp:45-55</code>. Citirea în shader: <code>basic.frag:201-228</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>
+<ul>
+<li><b><code>stbi_set_flip_vertically_on_load</code></b> (<code>:248</code>): în imagini rândul 0 e sus, în OpenGL e jos.</li>
+<li><b><code>GL_SRGB_ALPHA</code></b> (<code>:268</code>): culorile pozelor sunt în spațiul sRGB (gamma); OpenGL le convertește la valori liniare la citire, iluminarea se calculează corect, iar <code>GL_FRAMEBUFFER_SRGB</code> (<code>main.cpp:807</code>) convertește înapoi la scriere. „ALPHA” păstrează transparența, necesară pentru frunze.</li>
+<li><b>Mipmaps</b> (<code>:279</code>): copii la 1/2, 1/4, 1/8... din imagine; obiectele îndepărtate o folosesc pe cea mică, deci nu „sclipesc”.</li>
+<li><b><code>GL_REPEAT</code></b> (<code>:281-282</code>): UV &gt; 1 repetă textura (iarba și pavajul satului).</li>
+<li><b>Filtrarea</b> (<code>:283-284</code>): <code>LINEAR_MIPMAP_LINEAR</code> la micșorare, <code>LINEAR</code> la mărire.</li>
+<li><code>stbi_image_free</code> (<code>:278</code>): imaginea e deja pe GPU, deci copia din RAM se eliberează (în codul din lab rămânea în memorie).</li>
+</ul></div></div>
+<div class="step t"><b>4. Trasare</b><div><ol class="trace">
+<li><code>Model3D.cpp:184</code> <code>LoadTexture(cale, "diffuseTexture")</code> → <code>:219</code> e deja în cache? → altfel <code>:230</code> <code>ReadTextureFromFile</code>.</li>
+<li><code>:249</code> <code>stbi_load</code> decodează PNG/JPG în pixeli RGBA.</li>
+<li><code>:262-276</code> <code>glGenTextures</code> → <code>glBindTexture</code> → <code>glTexImage2D</code>: pixelii ajung pe GPU.</li>
+<li><code>:279-284</code> mipmaps + parametri.</li>
+<li>Desenare: <code>Mesh.cpp:47</code> <code>glActiveTexture(GL_TEXTURE0 + i)</code> → <code>:48</code> uniforma cu numele tipului = unitatea i → <code>:49</code> <code>glBindTexture</code>. <code>:54</code> <code>hasDiffuseMap = 1</code>.</li>
+<li><code>basic.vert:50</code> <code>fTexCoords = vTexCoords</code> (interpolat).</li>
+<li><code>basic.frag:202</code> <code>texture(diffuseTexture, fTexCoords)</code> → culoarea de bază a pixelului.</li>
+</ol></div></div>
+</section>
+
+<section class="c" id="animatii"><h3>16. Animațiile</h3>
+<div class="step"><b>1. Ce este</b><div>Valori care se schimbă în timp (unghiuri, poziții, intensități) și intră în matricile de transformare sau în culorile luminilor.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>updateAnimations()</code>, <code>main.cpp:1102-1162</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>
+<table>
+<tr><th>Ce</th><th>Linia</th><th>Formula</th></tr>
+<tr><td>Palele morii</td><td><code>:1106</code></td><td><code>bladesAngle += windSpeed · 0.8 · dt</code></td></tr>
+<tr><td>Morișcile</td><td><code>:1108</code></td><td><code>pinwheelAngle += windSpeed · 5 · dt</code>; fiecare cu fază <code>i·0.7</code> (<code>:1200</code>)</td></tr>
+<tr><td>Norii</td><td><code>:1110</code></td><td><code>cloudDrift += windSpeed · 1.2 · dt</code></td></tr>
+<tr><td>Felinarele (pâlpâire)</td><td><code>:1135-1138</code></td><td><code>0.85 + 0.10·sin(13t + 1.7i) + 0.05·sin(31t + 4.1i)</code></td></tr>
+<tr><td>Navi (traseu Lissajous)</td><td><code>:1143-1145</code></td><td><code>(7 sin 0.5t, 4.6 + 0.5 sin 1.3t, 1 + 6 sin 0.8t)</code></td></tr>
+<tr><td>Orientarea lui Navi</td><td><code>:1147, :1152</code></td><td><code>vel</code> = derivata poziției; <code>yaw = atan2(vel.x, vel.z)</code></td></tr>
+<tr><td>Aripile lui Navi</td><td><code>:1156</code></td><td><code>flap = 35° · sin(25t)</code></td></tr>
+<tr><td>Makar plutește</td><td><code>:1240-1242</code></td><td>sus-jos <code>0.03 sin 1.6t</code> + leagăn <code>6° sin 0.7t</code></td></tr>
+</table>
+Curba Lissajous: frecvențe diferite pe fiecare axă, deci traseul nu e un cerc și se repetă foarte rar.</div></div>
+<div class="step t"><b>4. Trasare</b> (Navi)<div><ol class="trace">
+<li><code>main.cpp:1143</code> poziția pe curbă, din timp.</li>
+<li><code>main.cpp:1151-1153</code> fără tur: <code>naviPos = pathPos</code>, <code>naviYaw</code> din viteză.</li>
+<li><code>main.cpp:1158</code> lumina punctiformă a lui Navi se mută odată cu ea (cap. 22).</li>
+<li><code>main.cpp:1453-1456</code> matricea corpului: <code>T(naviPos) · R(yaw) · S(1.5) · T(−centru)</code> → desenat emisiv (cap. 24).</li>
+</ol></div></div>
+</section>
+
+<!-- ================================================================ -->
+<h2 class="lab">Lab 7 – iluminare</h2>
+
+<section class="c" id="normale"><h3>17. Normale, normalMatrix, eye space</h3>
+<div class="step"><b>1. Ce este</b><div><b>Normala</b> = săgeata perpendiculară pe suprafață („încotro e fața”), necesară pentru lumină. <b>Eye space</b> = lumea văzută din cameră; camera e în (0,0,0), deci direcția spre ochi e simplu <code>−poziție</code>.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>setModel</code> <code>main.cpp:1166-1171</code>; <code>basic.vert:43-49</code>; <code>basic.frag:176-192</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><code>normalMatrix = mat3(inverseTranspose(view · model))</code>. La o scalare neuniformă (apa e turtită la 0,12 pe Y, <code>main.cpp:1356</code>), înmulțirea directă cu model ar strâmba normalele; inversa transpusă le păstrează perpendiculare. <code>mat3</code>: normala e o direcție, nu se translatează. În fragment shader normala se <b>renormalizează</b> (<code>basic.frag:179</code>), pentru că interpolarea între vârfuri îi micșorează lungimea.</div></div>
+<div class="step t"><b>4. Trasare</b><div><ol class="trace">
+<li><code>main.cpp:1169</code> normalMatrix → <code>:1170</code> uniformă.</li>
+<li><code>basic.vert:44</code> <code>fNormal = normalize(normalMatrix * vNormal)</code>; <code>:49</code> <code>fPosEye = view * worldPos</code>.</li>
+<li><code>basic.frag:179</code> <code>normalEye = normalize(fNormal)</code>; <code>:192</code> <code>viewDirN = normalize(0 − fPosEye)</code>.</li>
+<li>Luminile sunt și ele trecute în eye space în C++: <code>main.cpp:1315</code> (soarele) și <code>:1322</code> (punctiformele).</li>
+</ol></div></div>
+</section>
+
+<section class="c" id="phong"><h3>18. Modelul Phong: ambient, difuz, specular</h3>
+<div class="step"><b>1. Ce este</b><div>Culoarea unui pixel luminat = <b>ambient</b> (lumină de fundal, constantă) + <b>difuz</b> (cât de direct bate lumina) + <b>specular</b> (sclipirea, depinde de unde privești).</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>blinnPhong()</code>, <code>basic.frag:101-128</code>. Constantele: <code>basic.frag:90-92</code> (ambient 0.2, specular 0.5, shininess 32). Tasta B comută Phong / Blinn (<code>main.cpp:537</code>).</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><pre><code>ambient  = 0.2 · culoareLumină
+difuz    = max(dot(N, L), 0) · culoareLumină         // Lambert: cosinusul unghiului
+specular = 0.5 · max(dot(V, R), 0)^32 · culoareLumină  // R = reflect(-L, N)  (Phong, lab 7)
+rezultat = ambient·Ma + lit · (difuz·Md + specular·Ms)</code></pre>
+<code>dot</code> a doi vectori de lungime 1 = cosinusul unghiului dintre ei: 1 când lumina bate perpendicular, 0 când „alunecă” pe suprafață, negativ când vine din spate (<code>max</code> îl face 0). Puterea 32 face pata de luciu mică. Ma, Md, Ms = culorile materialului sau ale texturii (cap. 23). <code>lit</code> = 1 − umbra (cap. 26).</div></div>
+<div class="step t"><b>4. Trasare</b><div><ol class="trace">
+<li><code>basic.frag:104</code> ambient → <code>:107</code> difuz → <code>:111-119</code> coeficientul specular (Blinn sau Phong) → <code>:120</code> specular.</li>
+<li><code>basic.frag:123-125</code> înmulțite cu culoarea obiectului.</li>
+<li><code>basic.frag:127</code> <code>return ambient + lit * (diffuse + specular)</code>.</li>
+<li>Apelată pentru fiecare lumină: soarele <code>:243</code>, punctiformele <code>:265</code>, lanterna <code>:280</code>; rezultatele se adună în <code>color</code>.</li>
+<li><code>basic.frag:284</code> <code>min(color, 1)</code> → <code>:302</code> <code>fColor</code>.</li>
+</ol></div></div>
+</section>
+
+<section class="c" id="directionala"><h3>19. Lumina direcțională (amurg / noapte)</h3>
+<div class="step"><b>1. Ce este</b><div>Soarele sau luna: atât de departe încât razele sunt paralele. Are doar <b>direcție</b> și culoare, fără poziție și fără atenuare. E singura lumină care face umbre.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>setTimeOfDay()</code>, <code>main.cpp:434-453</code>: direcția și culoarea pentru amurg (<code>:437-438</code>) și noapte (<code>:444-445</code>). Tasta L: <code>main.cpp:541-545</code>. Trimiterea: <code>main.cpp:1311-1317</code>. Shader: <code>basic.frag:240-244</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>Amurg: <code>lightDir = (−0.7, 0.45, −0.55)</code>, soare jos (y mic), deci umbre lungi; culoare portocalie <code>(1, 0.6, 0.35)</code>. Noapte: luna sus <code>(0.4, 0.8, 0.3)</code>, albastru slab. <code>lightDir</code> e direcția <b>spre</b> lumină. Se trece în eye space cu <code>inverseTranspose(mat3(view))</code>: o direcție se doar rotește.</div></div>
+<div class="step t"><b>4. Trasare</b><div><ol class="trace">
+<li><code>main.cpp:1024</code> <code>initUniforms</code> → <code>setTimeOfDay()</code>; L → <code>:542-543</code> <code>isNight = !isNight; setTimeOfDay()</code>.</li>
+<li><code>main.cpp:1299</code> culoarea e redusă dacă plouă (cap. 34) → <code>:1311</code> uniforma <code>lightColor</code>.</li>
+<li><code>main.cpp:1315-1316</code> direcția în eye space → <code>lightDir</code>.</li>
+<li><code>basic.frag:241</code> normalizare → <code>:242</code> umbra → <code>:243</code> <code>blinnPhong(L, lightColor, att = 1, ..., 1 − shadow)</code>.</li>
+<li>Aceeași direcție e folosită de cer (discul soarelui, <code>main.cpp:1374</code>) și de harta de umbre (<code>main.cpp:1013</code>).</li>
+</ol></div></div>
+</section>
+
+<section class="c" id="moduri"><h3>20. Moduri de afișare: solid, wireframe, puncte, flat / smooth</h3>
+<div class="step"><b>1. Ce este</b><div>Solid = triunghiuri umplute; wireframe = doar muchiile; puncte = doar vârfurile. Smooth = normalele interpolate (suprafață netedă); flat = o singură normală pe triunghi (fațete vizibile).</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>Tastele 1–4: <code>main.cpp:521-536</code>. Starea: <code>main.cpp:90-91</code>. Aplicarea: <code>main.cpp:1289</code> (<code>glPolygonMode</code>), <code>:1329</code> (<code>flatShading</code>). Shader: <code>basic.frag:185-189</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><code>glPolygonMode(GL_FRONT_AND_BACK, GL_FILL / GL_LINE / GL_POINT)</code>. Harta de umbre și cerul rămân mereu pe FILL (<code>main.cpp:1280</code>, <code>:1372</code>), ca umbrele să fie corecte și în wireframe. Flat: <code>normalEye = normalize(cross(dFdx(fPosEye), dFdy(fPosEye)))</code>. <code>dFdx</code>/<code>dFdy</code> = cât variază poziția între pixelii vecini; ambii vectori stau în planul triunghiului, deci produsul lor vectorial e normala feței.</div></div>
+<div class="step t"><b>4. Trasare</b><div><ol class="trace">
+<li>Tasta 2 → <code>main.cpp:526</code> <code>polygonMode = GL_LINE</code>.</li>
+<li>Cadrul următor: <code>main.cpp:1289</code> <code>glPolygonMode(..., polygonMode)</code> → rasterizarea desenează doar muchii.</li>
+<li>Tasta 4 → <code>main.cpp:534</code> <code>flatShading = !flatShading</code> → <code>:1329</code> uniforma → <code>basic.frag:188</code> normala feței.</li>
+</ol></div></div>
+</section>
+
+<!-- ================================================================ -->
+<h2 class="lab">Lab 8 – Blinn-Phong, lumini multiple, hărți</h2>
+
+<section class="c" id="blinn"><h3>21. Blinn-Phong</h3>
+<div class="step"><b>1. Ce este</b><div>O variantă a specularului Phong: în loc de vectorul reflectat folosește vectorul „half” <b>H = normalize(L + V)</b>, la mijloc între direcția spre lumină și cea spre ochi.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>basic.frag:111-114</code> (Blinn), <code>:115-119</code> (Phong). Tasta B: <code>main.cpp:537</code>; uniforma <code>:1328</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><code>spec = max(dot(N, H), 0)^shininess</code>. Dacă H e aliniat cu normala, lumina se reflectă spre ochi. Avantaje: nu mai calculează <code>reflect</code> și nu taie luciul brusc când unghiul dintre V și R trece de 90°.</div></div>
+<div class="step t"><b>4. Trasare</b><div>B → <code>main.cpp:538</code> → <code>:1328</code> <code>useBlinn</code> → <code>basic.frag:111</code> ramura aleasă.</div></div>
+</section>
+
+<section class="c" id="punctiforme"><h3>22. Lumini punctiforme și atenuarea</h3>
+<div class="step"><b>1. Ce este</b><div>Un bec: are poziție, luminează în toate direcțiile, iar lumina slăbește cu distanța. În proiect sunt 13: 12 felinare (calde, cu pâlpâire) + Navi (albastră, mobilă).</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>Numărul: <code>main.cpp:78-80</code> și <code>basic.frag:21</code> (<b>trebuie să coincidă</b>: 13). Pozițiile felinarelor: <code>main.cpp:141</code>. Culorile: <code>LANTERN_COLOR</code> <code>:84</code>, <code>NAVI_COLOR</code> <code>:85</code>. Atenuarea: <code>main.cpp:1036-1038</code>. Shader: bucla <code>basic.frag:247-266</code>. Tasta N (Navi): <code>main.cpp:620</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><pre><code>d   = length(poziițiaLuminii − poziițiaPixelului)
+L   = normalize(poziițiaLuminii − poziițiaPixelului)   // diferită la fiecare pixel
+att = 1 / (1 + 0.14·d + 0.07·d²)                 // tabelul din lab 8, „distanța 32”</code></pre>
+La 2 m: 64%; la 5 m: 29%; la 10 m: 11%; la 35 m: ~1%. De aceea luminile mai depărtate de 35 m sunt sărite (<code>basic.frag:256</code>): optimizare invizibilă.</div></div>
+<div class="step t"><b>4. Trasare</b><div><ol class="trace">
+<li><code>main.cpp:1029-1032</code> pozițiile felinarelor copiate în <code>pointLightPos</code>; toate active.</li>
+<li><code>main.cpp:1036-1038</code> constant, linear, quadratic (o singură dată).</li>
+<li>Fiecare cadru: <code>main.cpp:1135-1138</code> culoarea felinarelor cu pâlpâire; <code>:1158-1161</code> poziția și culoarea lui Navi.</li>
+<li><code>main.cpp:1321-1323</code> fiecare poziție → eye space (<code>view · vec4(p, 1)</code>).</li>
+<li><code>main.cpp:1325-1327</code> tablourile de uniforme.</li>
+<li><code>basic.frag:247</code> pentru fiecare lumină: <code>:252</code> d → <code>:256</code> prea departe? sari → <code>:260</code> L → <code>:263</code> att → <code>:265</code> <code>color += blinnPhong(L, culoare, att, ..., 1.0)</code> (nu fac umbre).</li>
+</ol></div></div>
+</section>
+
+<section class="c" id="maps"><h3>23. Hărțile difuză și speculară (lighting maps)</h3>
+<div class="step"><b>1. Ce este</b><div><b>Harta difuză</b> = culoarea obiectului, punct cu punct. <b>Harta speculară</b> = cât de lucios e fiecare punct (alb = lucios, negru = mat). Fără hărți se folosesc culorile din MTL (Ka, Kd, Ks).</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>Mesh::Draw</code> <code>Mesh.cpp:38-55</code> (materialul și texturile); <code>basic.frag:47-55</code> (declarații), <code>:200-228</code> (alegerea).</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><code>hasDiffuseMap == 1</code> → culoarea vine din textură; altfel din <code>materialDiffuse</code>. Analog pentru specular. Rezultatul intră în <code>baseAmbient/baseDiffuse/baseSpecular</code>, care înmulțesc componentele luminii (<code>basic.frag:123-125</code>).</div></div>
+<div class="step t"><b>4. Trasare</b><div><code>Model3D.cpp:175-193</code> texturile din MTL → <code>Mesh.cpp:51-55</code> <code>hasDiffuseMap/hasSpecularMap</code> → <code>basic.frag:201-228</code> → <code>blinnPhong</code> <code>:123-125</code>.</div></div>
+</section>
+
+<section class="c" id="emisiv"><h3>24. Surse emisive: Navi și sticla felinarelor</h3>
+<div class="step"><b>1. Ce este</b><div>Obiectele care <b>sunt</b> surse de lumină nu se luminează pe ele însele: se desenează cu o culoare constantă, ca să pară că strălucesc (în lab 8: „lightCube”).</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>light.vert</code> / <code>light.frag</code> (o singură linie: <code>fColor = vec4(cubeColor, 1)</code>). Desenarea: <code>main.cpp:1429-1476</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>Sticla felinarelor primește media culorilor celor 12 lumini (deci pâlpâie odată cu ele, <code>:1439-1445</code>). Navi are două părți: <b>corpul emisiv</b> (vizual) + <b>lumina punctiformă</b> de la aceeași poziție (cap. 22), care luminează obiectele din jur. Navi nu e în <code>drawObjects</code>, deci nu face umbră.</div></div>
+<div class="step t"><b>4. Trasare</b><div><code>main.cpp:1430</code> <code>lightShader</code> → <code>:1432</code> view → <code>:1437-1445</code> sticla → <code>:1453-1460</code> corpul lui Navi → <code>:1464-1475</code> aripile (ierarhie, cap. 13).</div></div>
+</section>
+
+<section class="c" id="spot"><h3>25. Lanterna (lumină spot, tasta J)</h3>
+<div class="step"><b>1. Ce este</b><div>O lumină punctiformă care luminează doar într-un <b>con</b>: plin în conul interior (12°), nimic în afara celui exterior (24°), trecere lină între ele.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>Setările: <code>main.cpp:370-373</code> (culoare, unghiuri). Tasta J: <code>main.cpp:572</code>. Uniformele: <code>main.cpp:1332-1335</code>. Shader: <code>basic.frag:35-40</code> (poziția și direcția, constante) și <code>:272-282</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>În eye space camera e mereu în origine și privește spre −Z, deci lanterna „ținută în mână” are poziție (0.25, −0.2, 0) și direcție (0, 0, −1) <b>constante</b>: nu trebuie trimise din C++.
+<pre><code>cosAngle = dot(normalize(pixel − SPOT_POSITION), SPOT_DIRECTION)
+cone     = smoothstep(cos 24°, cos 12°, cosAngle)    // 0 afară, 1 înăuntru
+att      = 1 / (1 + 0.045·d + 0.0075·d²)             // tabelul lab 8, „distanța 100”
+color   += blinnPhong(spre lanternă, spotColor, att · cone, ...)</code></pre>
+Se compară cosinusuri (<code>dot</code> dă direct cosinusul): unghi mai mic = cosinus mai mare, deci limita exterioară e prima în <code>smoothstep</code>.</div></div>
+<div class="step t"><b>4. Trasare</b><div>J → <code>main.cpp:573</code> → <code>:1332-1335</code> (cosinusurile calculate în C++) → <code>basic.frag:273-276</code> conul → <code>:279</code> atenuarea → <code>:280</code> adunat la culoare.</div></div>
+</section>
+
+<!-- ================================================================ -->
+<h2 class="lab">Lab 9 – shadow mapping</h2>
+
+<section class="c" id="umbre"><h3>26. Umbrele</h3>
+<div class="step"><b>1. Ce este</b><div>Un punct e în umbră dacă altceva stă între el și soare. Metoda: (1) desenăm scena <b>din soare</b> și păstrăm doar adâncimea, adică harta de umbre; (2) desenăm scena din cameră și, pentru fiecare pixel, comparăm distanța lui până la soare cu ce a văzut soarele în direcția lui. Dacă pixelul e mai departe, ceva îl acoperă: e în umbră.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>
+<table>
+<tr><th>Ce</th><th>Unde</th></tr>
+<tr><td>Rezoluția hărții (4096), unitatea de textură (3), H, P</td><td><code>main.cpp:58-66</code></td></tr>
+<tr><td>FBO + textura de adâncime</td><td><code>initFBO</code>, <code>main.cpp:973-1003</code></td></tr>
+<tr><td>Matricea luminii (cutia ortografică de ±55 m)</td><td><code>computeLightSpaceTrMatrix</code>, <code>main.cpp:1008-1017</code></td></tr>
+<tr><td>Trecerea 1</td><td><code>main.cpp:1269-1282</code></td></tr>
+<tr><td>Shaderele trecerii 1</td><td><code>depthMap.vert</code>, <code>depthMap.frag</code></td></tr>
+<tr><td>Legarea hărții pentru trecerea 2</td><td><code>main.cpp:1041</code> (unitatea), <code>:1312</code> (matricea), <code>:1340-1343</code> (bind)</td></tr>
+<tr><td>Poziția pixelului „văzută din soare”</td><td><code>basic.vert:54</code></td></tr>
+<tr><td>Testul + bias + PCF</td><td><code>computeShadow</code>, <code>basic.frag:132-171</code></td></tr>
+<tr><td>Aplicarea (doar difuz + specular)</td><td><code>basic.frag:242-243</code>, <code>:127</code></td></tr>
+</table></div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>
+<ul>
+<li><b>Ortografică</b>, pentru că razele soarelui sunt paralele. „Ochiul” e pus pe direcția luminii, la 82,5 m de centrul satului (<code>main.cpp:1013</code>).</li>
+<li><b>FBO</b> = desenăm într-o textură în loc de ecran; <code>GL_DEPTH_COMPONENT</code>, <code>glDrawBuffer(GL_NONE)</code>: fără culoare, doar adâncime.</li>
+<li><b><code>GL_NEAREST</code></b>: nu amestecăm adâncimi. <b><code>CLAMP_TO_BORDER</code> cu marginea 1</b>: în afara hărții nu e umbră.</li>
+<li><b>Testul</b>: <code>p = fragPosLightSpace.xyz / w · 0.5 + 0.5</code> → <code>p.xy</code> = coordonatele în hartă, <code>p.z</code> = adâncimea mea; umbră dacă <code>p.z − bias &gt; texture(shadowMap, p.xy).r</code>.</li>
+<li><b>Shadow acne</b> (dungi) → <b>bias</b> <code>max(0.0015·(1 − N·L), 0.0002)</code>, mai mare la unghiuri razante. Bias prea mare → umbra se desprinde de obiect (peter-panning).</li>
+<li><b>Oversampling</b>: <code>if (p.z &gt; 1) return 0</code>.</li>
+<li><b>PCF 3×3</b>: media a 9 teste pe texelii vecini → margini netede.</li>
+<li>Frunzele: <code>discard</code> și în <code>depthMap.frag</code>, deci umbra are forma frunzelor.</li>
+</ul></div></div>
+<div class="step t"><b>4. Trasare</b><div><ol class="trace">
+<li><code>main.cpp:1659</code> <code>initFBO()</code>: <code>:975</code> FBO → <code>:978-981</code> textura 4096² fără date → <code>:982-988</code> filtre + margine → <code>:991-992</code> atașată ca adâncime → <code>:996-997</code> fără culoare → <code>:1002</code> înapoi la ecran.</li>
+<li><code>main.cpp:1041</code> <code>shadowMap</code> = unitatea 3.</li>
+<li>Fiecare cadru, <code>main.cpp:1267</code> <code>lightSpaceTrMatrix = computeLightSpaceTrMatrix()</code>.</li>
+<li>Trecerea 1: <code>:1272</code> depthMapShader → <code>:1273</code> matricea → <code>:1276</code> viewport 4096 → <code>:1277</code> bind FBO → <code>:1278</code> clear depth → <code>:1282</code> <code>drawObjects(depthMapShader, true)</code> → <code>depthMap.vert:38</code> <code>gl_Position = lightSpaceTrMatrix · worldPos</code>; adâncimea se scrie automat.</li>
+<li><code>:1284</code> înapoi la ecran → <code>:1287</code> viewport-ul ferestrei.</li>
+<li>Trecerea 2: <code>:1312</code> aceeași matrice și pentru <code>basic</code> → <code>:1341-1342</code> harta pe unitatea 3 → <code>:1345</code> <code>drawObjects(myCustomShader, false)</code>.</li>
+<li><code>basic.vert:54</code> <code>fragPosLightSpace = lightSpaceTrMatrix · worldPos</code>.</li>
+<li><code>basic.frag:242</code> → <code>computeShadow</code>: <code>:135</code> ÷w → <code>:138</code> ×0.5+0.5 → <code>:141</code> dincolo de far? → <code>:151</code> bias → <code>:162-170</code> PCF (sau <code>:155-157</code> fără).</li>
+<li><code>basic.frag:243</code> <code>lit = 1 − shadow</code> → <code>:127</code> în umbră rămâne doar ambientul.</li>
+</ol></div></div>
+</section>
+
+<!-- ================================================================ -->
+<h2 class="lab">Lab 10 – cubemap și reflexii</h2>
+
+<section class="c" id="skybox"><h3>27. Cerul <span class="tag">structura din lab 10, culoarea procedurală</span></h3>
+<div class="step"><b>1. Ce este</b><div>În lab 10: un <b>cubemap</b> (6 imagini) pe un cub în jurul camerei, citit cu o direcție. În proiect: <b>același cub, desenat la fel</b>, dar culoarea e <b>calculată</b> din direcție (gradient amurg / noapte, disc de soare, ceață, ploaie, fulger) în loc să fie citită dintr-o imagine.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>SkyBox.cpp</code> (cubul <code>:8</code>, <code>Draw</code> <code>:40-61</code>); <code>skybox.vert</code>; <code>skybox.frag</code>. Încărcarea: <code>main.cpp:884</code>. Desenarea: <code>main.cpp:1372-1382</code>. Culorile: <code>skybox.frag:25-35</code>; discul soarelui: <code>:45-49</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>
+<ul>
+<li><b>Direcția</b> = poziția vârfului cubului (<code>skybox.vert:12</code>), exact ca <code>textureCoordinates</code> din lab.</li>
+<li><b>View fără translație</b> (<code>SkyBox.cpp:45</code>, <code>mat4(mat3(view))</code>): cerul se rotește cu privirea, dar nu se apropie când mergi.</li>
+<li><b><code>gl_Position = pos.xyww</code></b> (<code>skybox.vert:16</code>): după împărțirea la w, adâncimea = 1 (planul far). Cu <code>glDepthFunc(GL_LEQUAL)</code> (<code>SkyBox.cpp:51</code>), cerul apare doar unde nu e nimic altceva.</li>
+<li>Desenat <b>după</b> obiectele opace și <b>nu</b> în trecerea de umbre, cum cere PDF-ul.</li>
+<li>Culoarea: <code>mix(orizont, zenit, pow(d.y, 0.45))</code>; soarele: <code>pow(dot(d, s), 12)</code> pentru halou, <code>smoothstep</code> pentru disc.</li>
+</ul>
+<b>De ce nu cubemap:</b> discul soarelui coincide exact cu direcția din care vin umbrele; L schimbă doar culori (nu 2 seturi de câte 6 imagini); ceața, ploaia și fulgerul modifică cerul în același shader.</div></div>
+<div class="step t"><b>4. Trasare</b><div><code>main.cpp:884</code> <code>mySkyBox.Load()</code> (VAO cu 36 de vârfuri) → fiecare cadru <code>main.cpp:1373-1381</code> uniformele (direcția soarelui, ceață, ploaie, fulger) → <code>:1382</code> <code>Draw</code> → <code>SkyBox.cpp:45-46</code> view fără translație → <code>:51</code> LEQUAL, <code>:53</code> fără culling (suntem în interiorul cubului) → <code>:56</code> <code>glDrawArrays</code> → <code>skybox.frag:18-66</code> culoarea.</div></div>
+</section>
+
+<section class="c" id="reflexii"><h3>28. Reflexiile <span class="tag no">nu sunt în proiect</span></h3>
+<div class="step"><b>1. Ce este</b><div>Un obiect lucios „oglindește” mediul: reflecți direcția privirii față de normală și citești cubemap-ul în direcția obținută.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>Nu există reflexie a mediului. Legătura: <b><code>reflect()</code></b> e folosită la specularul Phong, <code>basic.frag:117</code> (tasta B).</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><code>reflect(I, N) = I − 2·dot(N, I)·N</code>, ca o minge care sare de pe perete. În lab: <code>texture(skybox, reflect(viewDir, normal))</code>, unde <code>viewDir</code> merge de la cameră spre pixel (invers decât <code>viewDirN</code> din <code>basic.frag</code>).</div></div>
+<div class="step t"><b>4. Trasare</b><div>—</div></div>
+</section>
+
+<!-- ================================================================ -->
+<h2 class="lab">Lab 11 – ceață, eliminarea fragmentelor, blending</h2>
+
+<section class="c" id="ceata"><h3>29. Ceața</h3>
+<div class="step"><b>1. Ce este</b><div>Obiectele îndepărtate se amestecă treptat cu culoarea ceții: atmosferă și senzație de adâncime.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>Starea: <code>main.cpp:177-184</code>. Tastele: F <code>:554</code>, 5 / 6 (densitate ÷/× 1,25) <code>:558-565</code>. Culoarea ceții = culoarea orizontului: <code>setTimeOfDay</code> <code>:440, :447</code>. Mai deasă și gri când plouă: <code>:1300-1302</code>. Uniformele: <code>main.cpp:1336-1338</code>. Shader: <code>basic.frag:296-300</code>; cerul: <code>skybox.frag:53-59</code>; ploaia: <code>rain.frag</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>Exponențial-pătratică, exact tutorialul din lab:
+<pre><code>d         = length(fPosEye.xyz)                 // distanța până la cameră (eye space)
+fogFactor = clamp(exp(-(d · densitate)²), 0, 1)  // 1 aproape, 0 departe
+color     = mix(fogColor, color, fogFactor)</code></pre>
+Celelalte două variante din lab: liniară <code>(end − d)/(end − start)</code> și exponențială <code>e<sup>−d·dens</sup></code>. Pătratica ține aproapele clar (la 20 m: 99%) și „închide” depărtarea (la 200 m: 30%). Lab-ul cere ca fundalul să aibă culoarea ceții; la noi fundalul e cerul, deci cerul se amestecă și el cu ceața lângă orizont.</div></div>
+<div class="step t"><b>4. Trasare</b><div>F → <code>main.cpp:555</code> → <code>:1300-1302</code> densitatea și culoarea pentru cadrul curent → <code>:1336-1338</code> uniformele → <code>basic.frag:297</code> d → <code>:298</code> factorul → <code>:299</code> amestecul → <code>:302</code> <code>fColor</code>.</div></div>
+</section>
+
+<section class="c" id="discard"><h3>30. Eliminarea fragmentelor (alpha test)</h3>
+<div class="step"><b>1. Ce este</b><div><code>discard</code> = „pixelul ăsta nu există”: nu scrie nici culoare, nici adâncime. O frunză e un dreptunghi cu o poză; colțurile transparente sunt aruncate.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>Frunzele: <code>basic.frag:215-216</code>. Umbrele frunzelor: <code>depthMap.frag:56-57</code>. Cercul lacului: <code>basic.frag:195-196</code>. Norii (pixelii aproape invizibili): <code>basic.frag:210-211</code>. Canalul alpha păstrat la încărcare: <code>Model3D.cpp:268</code> (<code>GL_SRGB_ALPHA</code>, echivalentul lui <code>GL_RGBA</code> din lab).</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><code>if (texColor.a &lt; 0.5) discard;</code>. Pragul e 0,5, nu 0,1 ca în lab: de departe, mipmap-urile fac media dintre frunză (alpha 1) și gol (alpha 0); cu prag mic frunzele îndepărtate ar deveni pete pufoase.</div></div>
+<div class="step t"><b>4. Trasare</b><div><code>Model3D.cpp:268</code> textura cu alpha → <code>basic.frag:202</code> citire → <code>:215</code> test → <code>discard</code>. Același test în <code>depthMap.frag:56</code>, deci lumina trece printre frunze și în harta de umbre.</div></div>
+</section>
+
+<section class="c" id="blending"><h3>31. Blending: norii și ploaia</h3>
+<div class="step"><b>1. Ce este</b><div>Un obiect semitransparent se <b>amestecă</b> cu ce e deja desenat în spatele lui: <code>culoare = sursă·α + destinație·(1 − α)</code>.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>Norii: <code>main.cpp:1385-1426</code>. Ploaia: <code>main.cpp:1534-1543</code>. Alpha norilor: <code>basic.frag:203-211</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>Regulile din lab, respectate exact la nori: (1) toate obiectele opace întâi; (2) <b>sortare</b> după distanță; (3) desenare de la cel mai îndepărtat la cel mai apropiat. În plus, <code>glDepthMask(GL_FALSE)</code>: transparentele citesc adâncimea (nu apar prin case), dar nu o scriu; altfel feliile unui nor s-ar ascunde una pe alta. Ploaia nu e sortată: picături mici, aproape transparente, de aceeași culoare, deci ordinea nu se vede, iar sortarea a 20.000 pe cadru ar fi scumpă.</div></div>
+<div class="step t"><b>4. Trasare</b> (norii)<div><ol class="trace">
+<li><code>main.cpp:1391</code> poziția camerei = <code>inverse(view)[3]</code>.</li>
+<li><code>main.cpp:1394-1404</code> fiecare nor: derivă cu vântul (<code>fmod</code>, reapare pe partea cealaltă), matricea T·R·S, distanța până la cameră.</li>
+<li><code>main.cpp:1405-1406</code> <code>std::sort</code> descrescător după distanță.</li>
+<li><code>main.cpp:1411-1414</code> <code>GL_BLEND</code>, <code>glBlendFunc(SRC_ALPHA, ONE_MINUS_SRC_ALPHA)</code>, <code>glDepthMask(GL_FALSE)</code>, fără culling.</li>
+<li><code>main.cpp:1415-1421</code> desenare în ordine; <code>basic.frag:209</code> alpha-ul fiecărei felii.</li>
+<li><code>main.cpp:1422-1425</code> starea OpenGL e readusă la normal.</li>
+</ol></div></div>
+</section>
+
+<!-- ================================================================ -->
+<h2 class="lab">Efecte proprii (construite cu tehnicile din laboratoare)</h2>
+
+<section class="c" id="instancing"><h3>32. Pădurea: instancing și vânt <span class="tag ex">lab 4 + 5 extins</span></h3>
+<div class="step"><b>1. Ce este</b><div>~420 de copaci desenați cu <b>un singur apel pentru fiecare tip</b> (5 tipuri): același mesh, matrici model diferite.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>Plasarea: <code>Forest.cpp:63-120</code> (luminiș 57 m, margine 74 m, celule de 4 m, seed 42). Încărcarea și instancing-ul: <code>main.cpp:851-882</code>. <code>Model3D::SetupInstancing</code> <code>Model3D.cpp:29-51</code>, <code>DrawInstanced</code> <code>:53-59</code>. Desenarea: <code>main.cpp:1257-1263</code>. Shader: <code>basic.vert:6, 26-41</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><b>Grilă cu jitter</b>: o celulă de 4×4 m = un copac, la o poziție aleatoare în interiorul ei. <b>Instancing</b>: matricile stau într-un VBO; un <code>mat4</code> ocupă 4 locații de atribut (3–6, una pe coloană), iar <code>glVertexAttribDivisor(loc, 1)</code> = „treci la matricea următoare o dată pe <b>instanță</b>, nu pe vârf”. <b>Vântul</b>: <code>deplasare ∝ windStrength · h² · sin(timp + fază)</code>; baza trunchiului (h = 0) stă pe loc, vârful se leagănă; faza depinde de poziția copacului. Aceeași funcție e în <code>depthMap.vert</code>, deci și umbrele se leagănă.</div></div>
+<div class="step t"><b>4. Trasare</b><div><code>main.cpp:857</code> <code>forest.Generate(42, ...)</code> → matricile → <code>:861</code> <code>SetupInstancing</code> → <code>Model3D.cpp:37-38</code> VBO → <code>:43-46</code> atributele 3–6 cu divisor 1 → la desenare <code>main.cpp:1257</code> <code>useInstancing = 1</code> → <code>Mesh.cpp:59</code> <code>glDrawElementsInstanced</code> → <code>basic.vert:37-41</code> <code>instanceModel</code> + <code>windSway</code>.</div></div>
+</section>
+
+<section class="c" id="ploaie"><h3>33. Ploaia pe GPU <span class="tag ex">instancing</span></h3>
+<div class="step"><b>1. Ce este</b><div>20.000 de picături, fiecare un dreptunghi subțire, desenate cu <b>un singur apel</b>. Pozițiile nu sunt stocate nicăieri: fiecare picătură își calculează poziția în vertex shader.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>Setările: <code>main.cpp:354-359</code> (număr, cutia 50×30×50 m, viteza 9 m/s). Tasta R: <code>main.cpp:596</code>. Geometria: <code>Rain.cpp:5-24</code>. Desenarea: <code>main.cpp:1514-1544</code>. Poziția: <code>rain.vert</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><code>hash(gl_InstanceID)</code> dă fiecărei picături un start „aleator”, dar fix. <code>mod(timp · viteză + start, înălțime)</code> o readuce sus când ajunge jos, deci ploaie infinită dintr-un număr fix de picături. Pe orizontală, poziția e „împachetată” cu <code>mod</code> într-o cutie care urmează camera. Dunga e orientată pe direcția căderii și întoarsă spre cameră.</div></div>
+<div class="step t"><b>4. Trasare</b><div>R → <code>rainEnabled</code> → <code>main.cpp:1112-1114</code> <code>rainAmount</code> urcă lin → <code>:1517-1537</code> uniformele + blending → <code>:1539</code> <code>rain.Draw</code> → <code>Rain.cpp:30</code> <code>glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, 20000)</code> → <code>rain.vert:28-33</code> start și viteză → <code>:37</code> căderea → <code>:42-43</code> cutia → <code>:47-51</code> dunga → <code>rain.frag</code> transparență + ceață.</div></div>
+</section>
+
+<section class="c" id="vreme"><h3>34. Vremea și fulgerul</h3>
+<div class="step"><b>1. Ce este</b><div>Cât plouă: soarele e mai slab, ceața mai deasă și gri, cerul mai întunecat. Fulgerul = <b>lumina direcțională</b> devine pentru 0,6 s alb-albăstruie și foarte puternică, deci face și umbre.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>Variabilele: <code>main.cpp:361-366</code>. Tasta K: <code>main.cpp:576</code>. Momentul fulgerului: <code>main.cpp:1116-1126</code>. Intensitatea: <code>:1129-1130</code>. Aplicarea: <code>main.cpp:1299-1306</code>; cerul: <code>skybox.frag:62-64</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>Fulgerul apare doar dacă <code>rainAmount &gt; 0.8</code>, la intervale aleatoare de 5–12 s. Intensitatea: <code>exp(−6·age) · (0.75 + 0.25·cos(50·age))</code>: stingere rapidă plus pâlpâire. Se adaugă la culoarea soarelui (<code>+= flash · (1.6, 1.7, 2.0)</code>), deci <code>basic.frag</code> nu știe nimic special: e doar un soare mai puternic, care trece prin umbre și prin <code>blinnPhong</code>.</div></div>
+<div class="step t"><b>4. Trasare</b><div><code>main.cpp:1119-1121</code> pornește un fulger → <code>:1129-1130</code> intensitatea → <code>:1305</code> adăugată la <code>sceneLightColor</code> → <code>:1311</code> uniforma <code>lightColor</code> → <code>basic.frag:243</code>; cerul: <code>main.cpp:1377</code> → <code>skybox.frag:64</code>.</div></div>
+</section>
+
+<section class="c" id="tur"><h3>35. Turul de prezentare (tasta T)</h3>
+<div class="step"><b>1. Ce este</b><div>Animația de prezentare cerută de barem: Navi zboară pe un traseu prin scenă, iar camera o urmărește din spate; la final camera privește moara.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div>Punctele traseului: <code>TOUR_POINTS</code>, <code>main.cpp:323</code>; viteza <code>:338</code>. Traseul (segmente drepte): <code>CameraTour.cpp</code>. Start / stop: <code>main.cpp:455, 469</code>. Logica pe cadru: <code>updateTour</code>, <code>main.cpp:1052-1099</code>. Folosirea camerei turului: <code>main.cpp:1291-1292</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div><code>Init</code> calculează distanța cumulată până la fiecare punct (<code>CameraTour.cpp:10-15</code>). <code>PositionAt(d)</code> găsește segmentul care conține distanța d și interpolează liniar (<code>glm::mix</code>, <code>:26-30</code>). <code>tourDistance += viteză · dt</code> dă viteză constantă. Camera: <code>naviPos − forward·3.5 + up·1.2 + side·0.5</code>, privind 2 m în fața lui Navi. <b>Netezirea</b>: <code>k = 1 − exp(−3·dt)</code>, <code>cam += (dorit − cam)·k</code>: la fiecare cadru camera parcurge aceeași fracțiune din distanța rămasă, deci nu sare la colțurile traseului, indiferent de FPS.</div></div>
+<div class="step t"><b>4. Trasare</b><div><code>main.cpp:856</code> <code>naviTour.Init(TOUR_POINTS)</code> (și pădurea lasă culoar, <code>:857</code>) → T → <code>startTour</code> <code>:455</code> → fiecare cadru <code>updateAnimations</code> <code>:1150-1151</code> → <code>updateTour</code>: <code>:1060</code> distanța → <code>:1061</code> poziția lui Navi → <code>:1066-1070</code> direcția de zbor → <code>:1075-1077</code> poziția dorită a camerei → <code>:1096-1098</code> netezirea → <code>renderScene</code> <code>:1292</code> <code>view = lookAt(tourCamPos, tourCamTarget)</code>.</div></div>
+</section>
+
+<section class="c" id="coliziuni"><h3>36. Coliziunile (tasta C, F2 = cutiile)</h3>
+<div class="step"><b>1. Ce este</b><div>Camera nu poate intra în case, copaci sau personaje. Obstacolele sunt <b>AABB</b>-uri: cutii cu muchiile paralele cu axele, date de colțurile min și max.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>Collision.cpp</code>: testul <code>:42-50</code>, ochi + genunchi <code>:53-58</code>, alunecarea <code>Resolve</code> <code>:61-81</code>. Cutiile: satul <code>main.cpp:865</code>, trunchiurile <code>:866-873</code>, obiectele mutabile <code>updateDynamicColliders</code> <code>:685-693</code>. Aplicarea: <code>main.cpp:736-739</code>. Desenarea (F2): <code>main.cpp:1482-1496</code>.</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>Punct în cutie = 6 comparații (cutia mărită cu raza camerei). Se testează ochii și un punct cu 1,2 m mai jos. Dacă noua poziție e într-o cutie, mișcarea se încearcă <b>pe fiecare axă separat</b> și se păstrează ce e posibil: lângă un perete pe X, mișcarea pe Z merge în continuare, deci alunecăm pe perete.</div></div>
+<div class="step t"><b>4. Trasare</b><div><code>processMovement</code> <code>:725</code> poziția veche → <code>:727-732</code> mișcarea liberă → <code>:737</code> cutiile obiectelor mutabile → <code>:738</code> <code>Resolve(veche, nouă)</code> → <code>Collision.cpp:68</code> liber? păstrează → altfel <code>:73-78</code> axă cu axă → <code>setPosition</code>.</div></div>
+</section>
+
+<section class="c" id="lac"><h3>37. Lacul</h3>
+<div class="step"><b>1. Ce este</b><div>Un plan de apă turtit, albastru, cu un specular puternic (sclipiri de soare), tăiat într-un cerc.</div></div>
+<div class="step w"><b>2. Unde e în cod</b><div><code>main.cpp:1353-1364</code>; <code>basic.frag:195-196</code> (cercul), <code>:230-235</code> (materialul apei: shininess 128).</div></div>
+<div class="step h"><b>3. Cum funcționează</b><div>Scalare neuniformă (0,12 pe Y) → normalMatrix o corectează (cap. 17). <code>waterMode = 1</code> înlocuiește materialul. <code>discard</code> pe pixelii aflați la mai mult de 6 m de centru. Nu e în harta de umbre.</div></div>
+<div class="step t"><b>4. Trasare</b><div><code>main.cpp:1356-1358</code> matricea → <code>:1359-1361</code> uniformele → <code>:1363</code> desenare → <code>basic.frag:195</code> cercul → <code>:230</code> materialul → iluminare normală.</div></div>
+</section>
+
+<!-- ================================================================ -->
+<h2 class="lab" id="taste">Tabelul tastelor (unde e fiecare)</h2>
+<table>
+<tr><th>Tastă</th><th>Efect</th><th>Linia în <code>main.cpp</code></th><th>Capitol</th></tr>
+<tr><td>W A S D, Space, Ctrl, Shift</td><td>mișcarea camerei</td><td>726-732</td><td>8</td></tr>
+<tr><td>mouse, M</td><td>privirea, eliberează cursorul</td><td>652, 635</td><td>9</td></tr>
+<tr><td>1 / 2 / 3 / 4</td><td>solid / wireframe / puncte / flat</td><td>521-536</td><td>20</td></tr>
+<tr><td>B</td><td>Blinn-Phong / Phong</td><td>537</td><td>21</td></tr>
+<tr><td>L</td><td>amurg / noapte</td><td>541</td><td>19</td></tr>
+<tr><td>H / P</td><td>umbre / PCF</td><td>546 / 550</td><td>26</td></tr>
+<tr><td>F, 5 / 6</td><td>ceață, densitate</td><td>554-565</td><td>29</td></tr>
+<tr><td>T</td><td>turul</td><td>566</td><td>35</td></tr>
+<tr><td>J</td><td>lanterna</td><td>572</td><td>25</td></tr>
+<tr><td>K</td><td>fulger</td><td>576</td><td>34</td></tr>
+<tr><td>R</td><td>ploaie</td><td>596</td><td>33</td></tr>
+<tr><td>I</td><td>poziția camerei</td><td>582</td><td>–</td></tr>
+<tr><td>C / F2</td><td>coliziuni / cutiile</td><td>589 / 593</td><td>36</td></tr>
+<tr><td>F11</td><td>fullscreen</td><td>600</td><td>2</td></tr>
+<tr><td>Tab</td><td>lista de taste pe ecran</td><td>603</td><td>–</td></tr>
+<tr><td>O, Backspace</td><td>selectează obiectul, reset</td><td>606, 612</td><td>12</td></tr>
+<tr><td>săgeți, PgUp/PgDn, Q/E, Z/X</td><td>translație, rotație, scalare</td><td>702-722</td><td>12</td></tr>
+<tr><td>N</td><td>Navi on/off</td><td>620</td><td>22</td></tr>
+<tr><td>+ / −</td><td>vântul (moară, copaci, nori, ploaie)</td><td>625-634</td><td>13, 32</td></tr>
+<tr><td>Esc</td><td>ieșire</td><td>516</td><td>–</td></tr>
+</table>
+<div class="note warn"><b>Depanare rapidă</b>: ecran negru sau obiect lipsă → (1) consola: <code>Shader compilation error</code>; (2) numele uniformei; (3) near/far; (4) scara modelului; (5) normale inversate; (6) working directory greșit (căile <code>models/</code>, <code>shaders/</code> sunt relative).</div>
+</main>
+</body>
+</html>
