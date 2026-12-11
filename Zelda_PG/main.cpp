@@ -44,7 +44,6 @@ const unsigned int SHADOW_WIDTH = 4096;
 const unsigned int SHADOW_HEIGHT = 4096;
 GLuint shadowMapFBO;
 GLuint depthMapTexture;
-// texture unit for the shadow map: Mesh::Draw uses units 0..2
 // unitate de textura pt shadow map: Mesh::draw foloseste unitati 0,1,2 etc.
 // (ambient, diffuse, specular), si atunci nu se scrie peste unitatea 3
 const int SHADOW_TEXTURE_UNIT = 3;
@@ -475,7 +474,7 @@ void toggleFullscreen() {
 }
 
 void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int mode) {
-	if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
+	if (key == GLFW_KEY_DELETE && action == GLFW_PRESS)
 		glfwSetWindowShouldClose(window, GL_TRUE);
 
 	if (action == GLFW_PRESS) {
@@ -1459,7 +1458,7 @@ void drawOverlay() {
 			"J                 lanterna (lumina spot)\n"
 			"I                 pozitia camerei      F11  ecran complet (borderless)\n"
 			"C                 coliziuni      F2  arata cutiile de coliziune\n"
-			"Tab               ascunde lista      Esc  iesire";
+			"Tab               ascunde lista      Del  iesire";
 		float titleScale = 2.6f * ui, s = 1.6f * ui, pad = 18.0f * ui;
 		float w = textRenderer.TextWidth(help, s), h = textRenderer.TextHeight(help, s) + 40.0f * ui;
 		float x = (retina_width - w) / 2.0f, y = (retina_height - h) / 2.0f;
